@@ -12,7 +12,9 @@ const isDev = !app.isPackaged || process.argv.includes('--dev') || process.env.N
 
 // Register custom protocols for desktop deep linking
 if (process.defaultApp) {
-  if (process.argv.length >= 2) {
+  // macOS registers the app's bundle ID, which every project's development Electron shares,
+  // so links would open whichever copy it finds first. Only the installed app registers there.
+  if (process.platform !== 'darwin' && process.argv.length >= 2) {
     app.setAsDefaultProtocolClient('stealthai', process.execPath, [path.resolve(process.argv[1])]);
     app.setAsDefaultProtocolClient('parakeetai', process.execPath, [path.resolve(process.argv[1])]);
   }
