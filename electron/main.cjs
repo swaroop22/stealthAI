@@ -269,6 +269,7 @@ function getRecordingsDirectory() {
 }
 
 const { syncRecordings } = require('./recordingSync.cjs');
+const { cancelTranscription, listUntranscribed, recordingPath, transcribeRecording } = require('./transcripts.cjs');
 
 let activeRecordingFilePath = null;
 let activeRecordingFileStream = null;
@@ -338,6 +339,20 @@ ipcMain.handle('finish-session-recording', () => {
       resolve({ success: true, filePath: null });
     }
   });
+});
+
+ipcMain.handle('list-untranscribed', () =>
+  listUntranscribed(getRecordingsDirectory(), activeRecordingFilePath && path.basename(activeRecordingFilePath))
+);
+
+ipcMain.handle('read-recording', async (_e, name) => {
+  const data = await fs.promises.readFile(recordingPath(getRecordingsDirectory(), name));
+  return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+});
+
+ipcMain.handle('transcribe-recording', async (_e, name, wav) => {
+  await transcribeRecording(getRecordingsDirectory(), name, new Uint8Array(wav));
+  copyFinishedRecordings();
 });
 
 ipcMain.handle('open-recordings-folder', () => {
@@ -485,6 +500,7 @@ function startSpeechProcess() {
 
 ipcMain.on('start-native-speech', (_event, options) => {
   speechLocalOnly = Boolean(options?.localOnly);
+  cancelTranscription();
   startSpeechProcess();
 });
 
@@ -561,6 +577,7 @@ app.on('will-quit', () => {
 });
 
 app.on('before-quit', () => {
+  cancelTranscription();
   stopSpeechProcess();
   finalizeActiveRecording();
 });

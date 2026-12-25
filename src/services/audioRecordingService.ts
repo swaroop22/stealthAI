@@ -1,3 +1,5 @@
+import { transcribeRecordingsSoon } from "./autoTranscribe";
+
 export interface RecordingState {
   isRecording: boolean;
   seconds: number;
@@ -205,6 +207,7 @@ export class AudioRecordingService {
         }
       } catch (e) {}
     }
+    transcribeRecordingsSoon(() => this.isRecording);
 
     this.notify();
     return finalPath;

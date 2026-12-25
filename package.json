@@ -18,11 +18,12 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "build:speech-helper": "clang -arch arm64 -arch x86_64 -O3 -fobjc-arc -Wl,-sectcreate,__TEXT,__info_plist,electron/helper-Info.plist -framework Foundation -framework AVFoundation -framework Speech electron/stealth_speech_helper.m -o electron/stealth_speech_helper && codesign --force --deep --sign - --entitlements electron/helper.entitlements electron/stealth_speech_helper",
+    "build:transcriber": "clang -arch arm64 -arch x86_64 -O2 -fobjc-arc -Wl,-sectcreate,__TEXT,__info_plist,electron/helper-Info.plist -framework Foundation -framework AVFoundation -framework Speech electron/stealth_transcriber.m -o electron/stealth_transcriber && codesign --force --sign - electron/stealth_transcriber",
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron . --dev\"",
     "electron:pack": "npm run build && electron-builder --dir",
-    "electron:build:mac": "npm run build && npm run build:speech-helper && electron-builder --mac --arm64",
-    "electron:build:mac:arm64": "npm run build && npm run build:speech-helper && electron-builder --mac --arm64",
-    "electron:build:mac:universal": "npm run build && npm run build:speech-helper && electron-builder --mac --universal",
+    "electron:build:mac": "npm run build && npm run build:speech-helper && npm run build:transcriber && electron-builder --mac --arm64",
+    "electron:build:mac:arm64": "npm run build && npm run build:speech-helper && npm run build:transcriber && electron-builder --mac --arm64",
+    "electron:build:mac:universal": "npm run build && npm run build:speech-helper && npm run build:transcriber && electron-builder --mac --universal",
     "electron:build:win": "npm run build && electron-builder --win",
     "electron:dist": "npm run build && electron-builder -mw"
   },
@@ -63,7 +64,8 @@
       "package.json"
     ],
     "asarUnpack": [
-      "electron/stealth_speech_helper"
+      "electron/stealth_speech_helper",
+      "electron/stealth_transcriber"
     ],
     "protocols": [
       {

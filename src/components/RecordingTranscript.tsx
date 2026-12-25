@@ -34,7 +34,7 @@ export function RecordingTranscript({ recording, onTranscribed }: { recording: R
 
   if (error) return <p className="transcript-status error" role="alert">{error}</p>;
   if (!transcriptFile && recording.driveId) {
-    return <p className="transcript-status">No transcript yet. Create one on the Mac that made this recording, and it will sync here.</p>;
+    return <p className="transcript-status">No transcript yet. The desktop app makes one within a few minutes of the recording ending. Keep the app open on your Mac, then refresh this page.</p>;
   }
   if (!transcriptFile) {
     return (

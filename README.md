@@ -39,7 +39,7 @@ A modern desktop/web companion for live collaborative meetings, technical interv
    - One-click export of transcripts, metadata, and AI solutions to JSON.
 
 7. **Recordings**
-   - `npm run dev`, then open `http://localhost:5173/?view=recordings` to play recordings and create transcripts on your Mac.
+   - `npm run dev`, then open `http://localhost:5173/?view=recordings` to play recordings and create transcripts on your Mac. The desktop app also transcribes each recording by itself when it ends.
    - To copy finished recordings into another folder (for example one that Google Drive uploads), create `~/Library/Application Support/stealthai/recording-sync.json` containing `{"folder": "/full/path"}`.
    - The website plays recordings from a Google Drive folder after a read-only Google sign-in. A fork needs its own OAuth client ID in `VITE_GOOGLE_CLIENT_ID`.
 

@@ -3,9 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { pipeline } from 'node:stream/promises'
-import { transcribe } from './transcribe.ts'
 
-const { syncRecordings } = createRequire(path.join(process.cwd(), 'package.json'))('./electron/recordingSync.cjs')
+const fromElectron = createRequire(path.join(process.cwd(), 'package.json'))
+const { syncRecordings } = fromElectron('./electron/recordingSync.cjs')
+const { transcribe } = fromElectron('./electron/transcripts.cjs')
 
 const DEFAULT_DIR = path.join(os.homedir(), 'Documents', 'StealthAI_Recordings')
 // Only the app's own files, by exact name: this also rules out path traversal

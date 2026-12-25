@@ -14,6 +14,8 @@ import { useCapture } from "./hooks/useCapture";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useProfile } from "./hooks/useProfile";
 import { useToast } from "./hooks/useToast";
+import { AudioRecordingService } from "./services/audioRecordingService";
+import { transcribeRecordingsSoon } from "./services/autoTranscribe";
 import { ResumeParser } from "./services/resumeParser";
 import { ScreenCaptureService } from "./services/screenService";
 import { SessionService } from "./services/sessionService";
@@ -283,6 +285,9 @@ export default function App() {
   useEffect(() => {
     deepLinkRef.current = handleDeepLink;
   });
+  // Recordings whose transcript was cut short, for example by quitting the app
+  useEffect(() => transcribeRecordingsSoon(() => AudioRecordingService.getIsRecording()), []);
+
   useEffect(() => electron?.onDeepLink?.((url: string) => deepLinkRef.current(url)), [electron]);
 
   const handleOpenSessionsList = () => {

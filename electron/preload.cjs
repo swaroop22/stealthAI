@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   startSessionRecording: (data) => ipcRenderer.invoke('start-session-recording', data || {}),
   appendRecordingChunk: (buffer) => ipcRenderer.send('append-recording-chunk', buffer),
   finishSessionRecording: () => ipcRenderer.invoke('finish-session-recording'),
+  listUntranscribed: () => ipcRenderer.invoke('list-untranscribed'),
+  readRecording: (name) => ipcRenderer.invoke('read-recording', name),
+  transcribeRecording: (name, wav) => ipcRenderer.invoke('transcribe-recording', name, wav),
   openRecordingsFolder: () => ipcRenderer.invoke('open-recordings-folder'),
   getRecordingsFolder: () => ipcRenderer.invoke('get-recordings-folder'),
   onNativeSpeech: (callback) => {
