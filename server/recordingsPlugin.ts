@@ -1,8 +1,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { pipeline } from 'node:stream/promises'
 import { transcribe } from './transcribe.ts'
+
+const { syncRecordings } = createRequire(path.join(process.cwd(), 'package.json'))('./electron/recordingSync.cjs')
 
 const DEFAULT_DIR = path.join(os.homedir(), 'Documents', 'StealthAI_Recordings')
 // Only the app's own files, by exact name: this also rules out path traversal
@@ -61,6 +64,7 @@ async function handleTranscribe(req: any, res: any, dir: string, fileName: strin
     const transcriptFile = fileName.replace(/\.webm$/, '_transcript.txt')
     // wx: never replace a transcript that already exists
     fs.writeFileSync(path.join(dir, transcriptFile), text, { flag: 'wx' })
+    void syncRecordings(dir)
     reply(200, { transcriptFile })
   } catch (error: any) {
     reply(500, { error: error?.message || 'Transcription failed.' })
@@ -74,6 +78,7 @@ export function recordingsPlugin(dir = DEFAULT_DIR) {
   return {
     name: 'recordings-plugin',
     configureServer(server: any) {
+      void syncRecordings(dir)
       server.middlewares.use('/api/recordings', (req: any, res: any) => {
         // Other websites must not be able to embed or read these
         res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')

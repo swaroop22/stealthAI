@@ -266,8 +266,16 @@ function getRecordingsDirectory() {
   return recDir;
 }
 
+const { syncRecordings } = require('./recordingSync.cjs');
+
 let activeRecordingFilePath = null;
 let activeRecordingFileStream = null;
+
+// Runs in the background; a slow or missing sync folder never holds up recording
+function copyFinishedRecordings() {
+  const active = activeRecordingFilePath ? path.basename(activeRecordingFilePath) : null;
+  void syncRecordings(getRecordingsDirectory(), active);
+}
 
 function finalizeActiveRecording() {
   if (activeRecordingFileStream) {
@@ -322,6 +330,7 @@ ipcMain.handle('finish-session-recording', () => {
       activeRecordingFilePath = null;
       stream.end((err) => {
         resolve(err ? { success: false, error: err.message } : { success: true, filePath: savedPath });
+        copyFinishedRecordings();
       });
     } else {
       resolve({ success: true, filePath: null });
@@ -483,6 +492,8 @@ ipcMain.on('stop-native-speech', () => {
 
 app.whenReady().then(() => {
   createWindow();
+  // Picks up a recording that was still open when the app last quit
+  copyFinishedRecordings();
 
   // Register Global Panic Shortcuts (works system-wide from any app on macOS)
   // Press ⌘ + \ or ⌘ + Shift + H to instantly hide or reveal StealthAI
