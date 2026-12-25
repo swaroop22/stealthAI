@@ -1,9 +1,15 @@
 import type { Recording } from "./recordingsService";
 
-/** Reads recordings from the user's own Google Drive. Read-only; the access token stays in memory. */
+/**
+ * Reads recordings from the user's own Google Drive, read-only.
+ * The site's server part (api/google.ts) keeps the sign-in. Where that is not set up, a one-hour
+ * sign-in is kept for this tab instead.
+ */
 
 const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const API = "https://www.googleapis.com/drive/v3/files";
+const SESSION_API = "/api/google";
+const TAB_TOKEN_KEY = "stealthai_drive_token";
 const FOLDER_KEY = "stealthai_drive_folder";
 const RECORDING_NAME = /^StealthAI_Session_(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)-(\d\d)\.webm$/;
 const BYTES_PER_SECOND = 16000; // The app records at about 128 kbit/s
@@ -22,6 +28,7 @@ const DEFAULT_CLIENT_ID = "423447521280-dm57c8o0gf3qjq2ak73bmaujf2ehtaai.apps.go
 export const driveClientId = (): string => import.meta.env.VITE_GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
 
 let accessToken = "";
+let hasServer = false;
 let scriptLoading: Promise<void> | null = null;
 
 export class DriveSignInExpired extends Error {
@@ -56,8 +63,33 @@ export function loadGoogleSignIn(): Promise<void> {
   return scriptLoading;
 }
 
+async function renewFromServer(): Promise<"ready" | "signed-out" | "no-server"> {
+  const res = await fetch(`${SESSION_API}?action=token`, { method: "POST" }).catch(() => null);
+  const body = await res?.json().catch(() => null);
+  if (res?.ok && body?.accessToken) {
+    accessToken = body.accessToken;
+    return "ready";
+  }
+  if (body?.error === "google_unavailable") throw new Error("Google could not be reached. Reload the page to try again.");
+  return body?.error === "signed_out" ? "signed-out" : "no-server";
+}
+
+/** Picks up an earlier sign-in without asking. Returns false when the user has to connect. */
+export async function restoreSignIn(): Promise<boolean> {
+  const state = await renewFromServer();
+  hasServer = state !== "no-server";
+  if (hasServer) return state === "ready";
+  accessToken = sessionStorage.getItem(TAB_TOKEN_KEY) ?? "";
+  return Boolean(accessToken);
+}
+
 /** Opens Google's sign-in window. Call it from a click, or the browser blocks the window. */
 export async function signIn(): Promise<void> {
+  if (hasServer) {
+    // Leaves this page. Google returns the browser here, signed in.
+    window.location.assign(SESSION_API);
+    return new Promise(() => {});
+  }
   await loadGoogleSignIn();
   accessToken = await new Promise<string>((resolve, reject) => {
     const client = (window as any).google.accounts.oauth2.initTokenClient({
@@ -72,17 +104,27 @@ export async function signIn(): Promise<void> {
     });
     client.requestAccessToken();
   });
+  sessionStorage.setItem(TAB_TOKEN_KEY, accessToken);
 }
 
-export function signOut() {
-  if (accessToken) (window as any).google?.accounts?.oauth2?.revoke?.(accessToken);
+function forgetToken() {
   accessToken = "";
+  sessionStorage.removeItem(TAB_TOKEN_KEY);
+}
+
+export async function signOut(): Promise<void> {
+  if (hasServer) await fetch(`${SESSION_API}?action=disconnect`, { method: "POST" }).catch(() => {});
+  else if (accessToken) (window as any).google?.accounts?.oauth2?.revoke?.(accessToken);
+  forgetToken();
 }
 
 async function driveFetch(url: string): Promise<Response> {
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const request = () => fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  let res = await request();
+  // Access tokens last an hour; the server can renew them without asking the user
+  if (res.status === 401 && hasServer && (await renewFromServer()) === "ready") res = await request();
   if (res.status === 401) {
-    accessToken = "";
+    forgetToken();
     throw new DriveSignInExpired();
   }
   if (res.status === 404) throw new Error("That folder or file was not found. Check the link and the Google account you signed in with.");

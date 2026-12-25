@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DriveSignInExpired, fetchDriveFile, listDriveRecordings, parseFolderId, signIn, toRecordings } from "../../services/driveService";
+import { DriveSignInExpired, fetchDriveFile, listDriveRecordings, parseFolderId, restoreSignIn, signIn, signOut, toRecordings } from "../../services/driveService";
 
 const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const stubGoogle = (response: object) => {
@@ -10,6 +10,7 @@ const stubGoogle = (response: object) => {
 
 beforeEach(() => stubGoogle({ access_token: "token-1", scope: SCOPE }));
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   delete (window as any).google;
 });
@@ -53,5 +54,26 @@ describe("driveService", () => {
     await expect(fetchDriveFile("a")).rejects.toBeInstanceOf(DriveSignInExpired);
     stubGoogle({ access_token: "token-2", scope: "openid" });
     await expect(signIn()).rejects.toThrow("not granted");
+  });
+
+  it("without the server part, keeps the sign-in for this tab until sign-out", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 200 })));
+    expect(await restoreSignIn()).toBe(false);
+    await signIn();
+    expect(await restoreSignIn()).toBe(true);
+    await signOut();
+    expect(await restoreSignIn()).toBe(false);
+  });
+
+  it("with the server part, restores without asking and renews an expired token", async () => {
+    let issued = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/google")) return new Response(JSON.stringify({ accessToken: `t${++issued}` }));
+      return new Response("", { status: (init!.headers as any).Authorization === "Bearer t2" ? 200 : 401 });
+    }));
+    expect(await restoreSignIn()).toBe(true);
+    expect((await fetchDriveFile("a")).status).toBe(200);
+    expect(issued).toBe(2);
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain("t2");
   });
 });

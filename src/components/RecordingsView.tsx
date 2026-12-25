@@ -68,12 +68,17 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
       .catch(() => setNeedsDrive(true));
   }, []);
 
-  const disconnectDrive = (notice = "") => {
-    signOut();
+  const showDriveConnect = (notice = "") => {
     setCurrent(null);
     setRecordings(null);
     setDriveNotice(notice);
     setNeedsDrive(true);
+  };
+
+  const disconnectDrive = async () => {
+    // Finish first: the connect form reuses any sign-in that still exists
+    await signOut();
+    showDriveConnect();
   };
 
   // Drive needs a sign-in header, which an audio element cannot send, so download the file first
@@ -90,7 +95,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
       })
       .catch((err) => {
         if (!active) return;
-        if (err instanceof DriveSignInExpired) disconnectDrive(err.message);
+        if (err instanceof DriveSignInExpired) showDriveConnect(err.message);
         else setHasFailed(true);
       });
     return () => {
@@ -169,7 +174,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
           <p className="dashboard-page-subtitle">
             {recordings.length} {recordings.length === 1 ? "recording" : "recordings"}, {formatTotal(total)} in total
             {recordings[0].driveId && (
-              <button className="recording-link drive-disconnect" onClick={() => disconnectDrive()}>
+              <button className="recording-link drive-disconnect" onClick={disconnectDrive}>
                 Disconnect Google Drive
               </button>
             )}
