@@ -1,6 +1,6 @@
 import type { CallSession } from "../types";
 import { decodeToWav } from "../utils/wav";
-import { fetchDriveFile } from "./driveService";
+import { fetchDriveFile, isSignedIn, listDriveRecordings, restoreSignIn, savedFolderId } from "./driveService";
 
 export interface Recording {
   fileName: string;
@@ -18,6 +18,9 @@ export interface TranscriptLine {
   text: string;
 }
 
+/** How often open pages look for new recordings and transcripts. */
+export const REFRESH_MS = 15_000;
+
 // A session still marked "Live" long after it started was most likely never ended
 const MAX_OPEN_SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -27,6 +30,13 @@ export async function fetchRecordings(): Promise<Recording[]> {
   const res = await fetch("/api/recordings");
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
+}
+
+/** Recordings from the connected Drive folder, or null when Drive is not connected. */
+export async function fetchDriveRecordings(): Promise<Recording[] | null> {
+  const folderId = savedFolderId();
+  if (!folderId || !(isSignedIn() || (await restoreSignIn()))) return null;
+  return listDriveRecordings(folderId);
 }
 
 /** The session that was open when the recording started, if this browser has it. */

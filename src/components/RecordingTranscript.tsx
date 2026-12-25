@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { fetchTranscript, parseTranscript, transcribeRecording, type Recording } from "../services/recordingsService";
 
+// Matches RECENT_MS in electron/transcripts.cjs
+const AUTO_TRANSCRIBE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Shows a recording's transcript, or a button that creates one on this computer. */
 export function RecordingTranscript({ recording, onTranscribed }: { recording: Recording; onTranscribed: (transcriptFile: string) => void }) {
   const { transcriptFile } = recording;
@@ -34,7 +37,13 @@ export function RecordingTranscript({ recording, onTranscribed }: { recording: R
 
   if (error) return <p className="transcript-status error" role="alert">{error}</p>;
   if (!transcriptFile && recording.driveId) {
-    return <p className="transcript-status">No transcript yet. The desktop app makes one within a few minutes of the recording ending. Keep the app open on your Mac, then refresh this page.</p>;
+    return (
+      <p className="transcript-status" role="status">
+        {Date.now() - Date.parse(recording.startedAt) < AUTO_TRANSCRIBE_MS
+          ? "The transcript isn't ready yet. The desktop app makes it after the recording ends, and it will appear here by itself. Keep the app open on your Mac."
+          : "This recording has no transcript. The desktop app only makes them for recordings from the last 7 days."}
+      </p>
+    );
   }
   if (!transcriptFile) {
     return (

@@ -83,6 +83,8 @@ export async function restoreSignIn(): Promise<boolean> {
   return Boolean(accessToken);
 }
 
+export const isSignedIn = () => Boolean(accessToken);
+
 /** Opens Google's sign-in window. Call it from a click, or the browser blocks the window. */
 export async function signIn(): Promise<void> {
   if (hasServer) {

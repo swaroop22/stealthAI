@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AudioLines, Download, ExternalLink, FileText, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
 import { driveFileLink, DriveSignInExpired, fetchDriveFile, signOut } from "../services/driveService";
-import { fetchRecordings, findSession, recordingUrl, type Recording } from "../services/recordingsService";
+import { fetchDriveRecordings, fetchRecordings, findSession, recordingUrl, REFRESH_MS, type Recording } from "../services/recordingsService";
+import { usePolling } from "../hooks/usePolling";
 import type { CallSession } from "../types";
 import { DriveConnect } from "./DriveConnect";
 import { RecordingTranscript } from "./RecordingTranscript";
@@ -49,6 +50,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
   const [recordings, setRecordings] = useState<Recording[] | null>(null);
   // The website has no local recordings, so it offers Google Drive instead
   const [needsDrive, setNeedsDrive] = useState(false);
+  const [isDrive, setIsDrive] = useState(false);
   const [driveNotice, setDriveNotice] = useState("");
   const [openTranscript, setOpenTranscript] = useState<string | null>(null);
 
@@ -67,6 +69,17 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
       .then(setRecordings)
       .catch(() => setNeedsDrive(true));
   }, []);
+
+  // New recordings and transcripts appear without reloading the page
+  usePolling(
+    async () => {
+      const latest = await (isDrive ? fetchDriveRecordings() : fetchRecordings());
+      // Keep the same list when nothing changed, so an open transcript is not loaded again
+      if (latest) setRecordings((prev) => (!prev || JSON.stringify(prev) === JSON.stringify(latest) ? prev : latest));
+    },
+    REFRESH_MS,
+    recordings !== null
+  );
 
   const showDriveConnect = (notice = "") => {
     setCurrent(null);
@@ -187,6 +200,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
           notice={driveNotice}
           onConnected={(found) => {
             setRecordings(found);
+            setIsDrive(true);
             setNeedsDrive(false);
           }}
         />

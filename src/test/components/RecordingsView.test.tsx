@@ -61,4 +61,34 @@ describe("<RecordingsView />", () => {
     render(<SessionRecordings session={session({})} />);
     expect(await screen.findByText("Hello there")).toBeInTheDocument();
   });
+
+  it("shows a transcript that arrives later without reloading", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let list = [recording];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(url === "/api/recordings" ? JSON.stringify(list) : "[0:03] Arrived\n")));
+    render(<RecordingsView sessions={[]} onOpenSession={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Transcript" }));
+    expect(screen.queryByText("Arrived")).not.toBeInTheDocument();
+    list = [{ ...recording, transcriptFile: "StealthAI_Session_2026-01-02_10-05-00_transcript.txt" }];
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(await screen.findByText("Arrived")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("shows a session's transcript from Google Drive on the website", async () => {
+    localStorage.setItem("stealthai_drive_folder", "folder-id");
+    const base = "StealthAI_Session_2026-01-02_10-05-00";
+    const startedAt = new Date(2026, 0, 2, 10, 5);
+    const modifiedTime = new Date(startedAt.getTime() + 60_000).toISOString();
+    const files = [{ id: "audio", name: `${base}.webm`, size: "960000", modifiedTime }, { id: "text", name: `${base}_transcript.txt`, modifiedTime }];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url === "/api/recordings") return new Response("", { status: 404 });
+      if (url.startsWith("/api/google")) return new Response(JSON.stringify({ accessToken: "t" }));
+      return new Response(url.includes("alt=media") ? "[0:03] From Drive\n" : JSON.stringify({ files }));
+    }));
+    const at = (minutes: number) => new Date(startedAt.getTime() + minutes * 60_000).toISOString();
+    render(<SessionRecordings session={session({ createdAt: at(-1), endedAt: at(5) })} />);
+    expect(await screen.findByText("From Drive")).toBeInTheDocument();
+    localStorage.removeItem("stealthai_drive_folder");
+  });
 });
