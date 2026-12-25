@@ -93,13 +93,14 @@ export class SessionService {
     }
   }
 
-  public static createSession(input: CreateSessionInput): CallSession {
+  /** Creates a session. Passing the id it has elsewhere keeps later launches from adding copies. */
+  public static createSession(input: CreateSessionInput, id = "session-" + crypto.randomUUID()): CallSession {
     const list = this.getAllSessions();
     const now = new Date();
     const formattedDate = this.formatDate(now);
 
     const newSession: CallSession = {
-      id: "session-" + crypto.randomUUID(),
+      id,
       sessionType: input.sessionType || "Interview",
       company: input.company.trim(),
       role: input.role?.trim() || "Technical Candidate",
@@ -278,6 +279,19 @@ export class SessionService {
       // An unreadable profile has no resume to remove
     }
     window.dispatchEvent(new Event("stealthai_resumes_updated"));
+  }
+
+  /** The resume to preselect for a new session: the one in use, or else the newest. */
+  public static getDefaultResumeId(): string {
+    const list = this.getAvailableResumes();
+    let inUse = "";
+    try {
+      const profile = JSON.parse(localStorage.getItem("stealthai_profile") || "null");
+      if (profile?.resumeText) inUse = this.profileResumeName(profile).toLowerCase();
+    } catch {
+      // An unreadable profile has no resume in use
+    }
+    return (list.find((r) => r.name.toLowerCase() === inUse) ?? list[0])?.id ?? "none";
   }
 
   /** The name the profile's current resume is saved under. */

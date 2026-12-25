@@ -141,4 +141,14 @@ describe("SessionService", () => {
     expect(resumes[0].name).toBe("MyRealResume.pdf");
     expect(resumes.find((r) => r.name === "Samatha_D.pdf")).toBeUndefined();
   });
+
+  it("preselects the resume in use for a new session", () => {
+    localStorage.clear();
+    expect(SessionService.getDefaultResumeId()).toBe("none");
+    const older = SessionService.addResume({ name: "older.pdf", size: "1 KB", text: "a" });
+    const newest = SessionService.addResume({ name: "newest.pdf", size: "1 KB", text: "b" });
+    expect(SessionService.getDefaultResumeId()).toBe(newest.id);
+    localStorage.setItem("stealthai_profile", JSON.stringify({ resumeText: "a", resumeFileName: "older.pdf" }));
+    expect(SessionService.getDefaultResumeId()).toBe(older.id);
+  });
 });

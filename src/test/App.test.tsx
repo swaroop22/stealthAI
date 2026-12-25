@@ -5,6 +5,7 @@ import { AIEngine } from "../services/aiEngine";
 import { SpeechService } from "../services/speechService";
 import { ScreenCaptureService } from "../services/screenService";
 import { SessionService } from "../services/sessionService";
+import { buildSessionLink } from "../utils/sessionLink";
 import { AudioRecordingService } from "../services/audioRecordingService";
 
 describe("<App />", () => {
@@ -52,6 +53,39 @@ describe("<App />", () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(listen).not.toHaveBeenCalled();
     expect(record).not.toHaveBeenCalled();
+  });
+
+  it("uses the website session's details and resume without changing the saved resume", async () => {
+    let open: (url: string) => void = () => {};
+    (window as any).electronAPI = { platform: "darwin", onDeepLink: (cb: typeof open) => { open = cb; return () => {}; } };
+    const mine = { name: "Saved Person", primaryLanguages: ["Java"], resumeText: "Saved resume", resumeFileName: "mine.pdf" };
+    localStorage.setItem("stealthai_profile", JSON.stringify(mine));
+    const generate = vi.spyOn(AIEngine, "generateStreamingResponse").mockResolvedValue();
+    vi.spyOn(ScreenCaptureService, "captureScreen").mockResolvedValue({ id: "s", dataUrl: "", timestamp: "" });
+    const link = buildSessionLink({
+      ...SessionService.createSession({
+        sessionType: "Mock",
+        company: "Acme",
+        role: "Data Engineer",
+        jobDescription: "Build pipelines",
+        resumeText: "Jane Doe\nSkills: Python, SQL",
+        resumeFileName: "jane.pdf"
+      }),
+      id: "from-website"
+    });
+    localStorage.removeItem("stealthai_call_sessions");
+    render(<App />);
+    act(() => open(link));
+    act(() => open(link));
+    await screen.findByText("Opened session for Acme with jane.pdf.");
+    fireEvent.click(screen.getByTitle(/Capture Screen|Screen Captured/));
+
+    await waitFor(() => expect(generate).toHaveBeenCalled());
+    const [, , profile, , , , , context] = generate.mock.calls[0];
+    expect(profile).toMatchObject({ name: "Jane Doe", primaryLanguages: ["Python", "SQL"], resumeFileName: "jane.pdf" });
+    expect(context).toMatchObject({ company: "Acme", role: "Data Engineer", jobDescription: "Build pipelines", sessionType: "Mock" });
+    expect(SessionService.getAllSessions().map((s) => s.id)).toEqual(["from-website"]);
+    expect(JSON.parse(localStorage.getItem("stealthai_profile")!)).toMatchObject(mine);
   });
 
   it("applies a local-only preference saved by an older version, even when an API key is saved", () => {

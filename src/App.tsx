@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { CodingAssistant } from "./components/CodingAssistant";
 import { DownloadModal } from "./components/DownloadModal";
@@ -14,12 +14,14 @@ import { useCapture } from "./hooks/useCapture";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useProfile } from "./hooks/useProfile";
 import { useToast } from "./hooks/useToast";
+import { ResumeParser } from "./services/resumeParser";
 import { ScreenCaptureService } from "./services/screenService";
 import { SessionService } from "./services/sessionService";
 import { SpeechService } from "./services/speechService";
-import type { CallSession, CreateSessionInput, PresetScenario, ScreenSnippet, SpeakerType, TranscriptItem } from "./types";
+import type { CallSession, CandidateProfile, CreateSessionInput, PresetScenario, ScreenSnippet, SpeakerType, TranscriptItem } from "./types";
 import { downloadJson } from "./utils/downloadJson";
 import { extractLastQuestionFromSpeech } from "./utils/speechExtractor";
+import { buildSessionLink, parseSessionLink } from "./utils/sessionLink";
 import { clockTime } from "./utils/time";
 
 type ViewMode = "sessions" | "overlay" | "dashboard";
@@ -32,12 +34,24 @@ export default function App() {
   const homeView: ViewMode = isElectron ? "overlay" : "sessions";
 
   const { toast, showToast } = useToast();
-  const [profile, setProfile] = useProfile();
+  const [savedProfile, setSavedProfile] = useProfile();
   const [aiConfig, setAIConfig] = useAIConfig();
 
   const [viewMode, setViewMode] = useState<ViewMode>(homeView);
   const [sessions, setSessions] = useState<CallSession[]>(() => SessionService.getAllSessions());
   const [activeSession, setActiveSession] = useState<CallSession | null>(null);
+
+  // A session's own resume is used only while that session is open; the saved profile stays as it is
+  const sessionResumeText = activeSession?.resumeText;
+  const sessionResumeName = activeSession?.resumeFileName;
+  const profile = useMemo(
+    () =>
+      sessionResumeText && sessionResumeText !== savedProfile.resumeText
+        ? ResumeParser.analyzeResumeText(sessionResumeText, sessionResumeName)
+        : savedProfile,
+    [sessionResumeText, sessionResumeName, savedProfile]
+  );
+
   const [sessionTimerSeconds, setSessionTimerSeconds] = useState(0);
 
   const [activeSpeaker, setActiveSpeaker] = useState<SpeakerType>("Interviewer");
@@ -187,6 +201,18 @@ export default function App() {
     return updated;
   };
 
+  /** Picking a resume during a session also replaces the one attached to that session. */
+  const chooseResume = (next: CandidateProfile) => {
+    if (activeSession?.resumeText) {
+      const { resumeText, resumeFileName } = next;
+      setActiveSession(SessionService.updateSession(activeSession.id, { resumeText, resumeFileName }));
+      setSessions(SessionService.getAllSessions());
+      // Deleting the session's resume leaves a different saved one in use
+      if (!resumeText && activeSession.resumeText !== savedProfile.resumeText) return;
+    }
+    setSavedProfile(next);
+  };
+
   const openSessionHere = async (session: CallSession, view: ViewMode, startMic = true) => {
     capture.stopAllCapture();
     const updated = markSessionLive(session);
@@ -194,18 +220,12 @@ export default function App() {
     auto.markAnswered("");
     answeredTranscriptLenRef.current = 0;
     answers.replaceResponses(updated.responses || []);
-    if (updated.resumeText) {
-      setProfile((prev) => ({
-        ...prev,
-        resumeText: updated.resumeText,
-        resumeFileName: updated.resumeFileName || prev.resumeFileName
-      }));
-    }
     if (updated.preferences?.mode) answers.setActiveMode(updated.preferences.mode);
     if (typeof updated.preferences?.autoAnswer === "boolean") auto.setAutoAnswer(updated.preferences.autoAnswer);
     setSessionTimerSeconds(updated.durationSeconds || 0);
     setViewMode(view);
-    showToast(`Opened session for ${updated.company}.`, "success");
+    const resumeNote = updated.resumeText && updated.resumeFileName ? ` with ${updated.resumeFileName}` : "";
+    showToast(`Opened session for ${updated.company}${resumeNote}.`, "success");
     if (startMic) await capture.startListening();
   };
 
@@ -218,17 +238,7 @@ export default function App() {
     }
 
     markSessionLive(session);
-    const query = `id=${encodeURIComponent(session.id)}&company=${encodeURIComponent(session.company)}`;
-    // The dev server can launch the app itself; otherwise use the app's link protocol
-    const launched = await fetch(`/api/launch-desktop?${query}`, { method: "POST", signal: AbortSignal.timeout(1500) })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => Boolean(data?.success))
-      .catch(() => false);
-    if (launched) {
-      showToast(`✓ StealthAI Desktop launched for ${session.company}!`, "success");
-      return;
-    }
-    window.location.href = `stealthai://start-session?${query}`;
+    window.location.href = buildSessionLink(session);
     showToast(`Opening ${session.company} in StealthAI Desktop...`, "info");
     setTimeout(() => {
       showToast("If the desktop app didn't open, see Desktop App in the sidebar for how to install it.", "info");
@@ -249,17 +259,17 @@ export default function App() {
     if (launchDirectly) handleStartSession(session);
   };
 
-  // stealthai://start-session?id=...&company=...
   const handleDeepLink = (url: string) => {
-    const params = new URLSearchParams(url.split("?")[1] ?? "");
-    const id = params.get("id");
-    const company = params.get("company");
-    if (!id) return;
-    const session =
-      SessionService.getSession(id) ??
-      (company
-        ? SessionService.createSession({ sessionType: "Interview", company, role: "Live Call", jobDescription: "" })
-        : null);
+    const link = parseSessionLink(url);
+    if (!link) return;
+    const { id, input } = link;
+    let session = SessionService.getSession(id);
+    if (!session) {
+      session = input && SessionService.createSession(input, id);
+    } else if (input?.resumeText) {
+      // The resume may have been changed on the website since the last launch
+      session = SessionService.updateSession(id, { resumeText: input.resumeText, resumeFileName: input.resumeFileName });
+    }
     // Any website can open this link, so it must not turn the microphone on by itself
     if (session) handleLaunchInDesktop(session, false);
   };
@@ -353,7 +363,7 @@ export default function App() {
           resumesPage={
             <ResumesPage
               profile={profile}
-              onSaveProfile={setProfile}
+              onSaveProfile={chooseResume}
               showToast={showToast}
             />
           }
@@ -464,21 +474,21 @@ export default function App() {
       <ResumeModal
         isOpen={isResumeModalOpen}
         profile={profile}
-        onSaveProfile={setProfile}
+        onSaveProfile={chooseResume}
         onClose={() => setIsResumeModalOpen(false)}
         showToast={showToast}
       />
 
       <SettingsModal
         isOpen={isSettingsOpen}
-        profile={profile}
+        profile={savedProfile}
         aiConfig={aiConfig}
         apiKey={aiConfig.apiKey}
         localOnlyMode={localOnlyMode}
         isAutoRecordEnabled={capture.isAutoRecordEnabled}
         onToggleAutoRecord={capture.setIsAutoRecordEnabled}
         onOpenRecordingsFolder={capture.handleOpenRecordingsFolder}
-        onSaveProfile={setProfile}
+        onSaveProfile={setSavedProfile}
         onSaveAIConfig={setAIConfig}
         onSaveLocalOnly={capture.setLocalOnlyMode}
         onClose={() => setIsSettingsOpen(false)}

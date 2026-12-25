@@ -27,10 +27,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
   const [jobDescription, setJobDescription] = useState("");
   const [resumes, setResumes] = useState<ResumeOption[]>(() => SessionService.getAvailableResumes());
   const [documents, setDocuments] = useState<DocumentOption[]>(() => SessionService.getAvailableDocuments());
-  const [selectedResumeId, setSelectedResumeId] = useState<string>(() => {
-    const list = SessionService.getAvailableResumes();
-    return list.length > 0 ? list[0].id : "none";
-  });
+  const [selectedResumeId, setSelectedResumeId] = useState<string>(() => SessionService.getDefaultResumeId());
   const [selectedDocId, setSelectedDocId] = useState("none");
   const [showPasteJobModal, setShowPasteJobModal] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -48,13 +45,8 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const currentResumes = SessionService.getAvailableResumes();
-      setResumes(currentResumes);
-      if (currentResumes.length > 0 && (selectedResumeId === "none" || !currentResumes.some(r => r.id === selectedResumeId))) {
-        setSelectedResumeId(currentResumes[0].id);
-      } else if (currentResumes.length === 0) {
-        setSelectedResumeId("none");
-      }
+      setResumes(SessionService.getAvailableResumes());
+      setSelectedResumeId(SessionService.getDefaultResumeId());
       setDocuments(SessionService.getAvailableDocuments());
     }
   }, [isOpen]);
@@ -67,7 +59,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
       if (e?.detail?.id) {
         setSelectedResumeId(e.detail.id);
       } else if (!list.some((r) => r.id === selectedResumeId)) {
-        setSelectedResumeId(list[0]?.id ?? "none");
+        setSelectedResumeId(SessionService.getDefaultResumeId());
       }
     };
 
