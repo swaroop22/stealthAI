@@ -88,6 +88,30 @@ describe("<App />", () => {
     expect(JSON.parse(localStorage.getItem("stealthai_profile")!)).toMatchObject(mine);
   });
 
+  it("ends a session left live on the website", () => {
+    delete (window as any).electronAPI;
+    const session = SessionService.createSession({ sessionType: "Interview", company: "Coke", role: "Dev", jobDescription: "" });
+    SessionService.updateSession(session.id, { status: "Live" });
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "End Session" }));
+
+    expect(SessionService.getSession(session.id)?.status).toBe("Ended");
+    expect(screen.queryByRole("button", { name: "End Session" })).not.toBeInTheDocument();
+  });
+
+  it("saves the session when the desktop app is closed from the toolbar", async () => {
+    let open: (url: string) => void = () => {};
+    const closeWindow = vi.fn();
+    (window as any).electronAPI = { closeWindow, onDeepLink: (cb: typeof open) => { open = cb; return () => {}; } };
+    render(<App />);
+    act(() => open("stealthai://start-session?id=x&company=Coke"));
+    await screen.findByText("End Call");
+    fireEvent.click(screen.getByTitle(/Click to End App/));
+
+    expect(SessionService.getSession("x")?.status).toBe("Ended");
+    expect(closeWindow).toHaveBeenCalled();
+  });
+
   it("applies a local-only preference saved by an older version, even when an API key is saved", () => {
     localStorage.setItem("stealthai_consent", JSON.stringify({ localOnlyMode: true }));
     localStorage.setItem("stealthai_gemini_key", "test-key-123");

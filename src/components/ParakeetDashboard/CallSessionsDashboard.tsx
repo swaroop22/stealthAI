@@ -13,6 +13,7 @@ interface CallSessionsDashboardProps {
   activeSession: CallSession | null;
   onCreateSession: (input: CreateSessionInput, launchDirectly: boolean) => void;
   onStartSession: (session: CallSession, forceModal?: boolean) => void;
+  onEndSession: (session: CallSession) => void;
   onDeleteSession: (sessionId: string) => void;
   onExportSession: (session: CallSession) => void;
   onSwitchToHUD: () => void;
@@ -27,6 +28,7 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
   activeSession,
   onCreateSession,
   onStartSession,
+  onEndSession,
   onDeleteSession,
   onExportSession,
   onSwitchToHUD,
@@ -213,6 +215,7 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
                   session={session}
                   onViewTranscript={(s) => setSelectedDetailSession(s)}
                   onStartSession={onStartSession}
+                  onEndSession={onEndSession}
                   onDeleteSession={onDeleteSession}
                   onExportSession={onExportSession}
                 />

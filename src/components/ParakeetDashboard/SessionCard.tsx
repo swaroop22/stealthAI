@@ -6,6 +6,7 @@ interface SessionCardProps {
   session: CallSession;
   onViewTranscript: (session: CallSession) => void;
   onStartSession: (session: CallSession, forceModal?: boolean) => void;
+  onEndSession: (session: CallSession) => void;
   onDeleteSession: (sessionId: string) => void;
   onExportSession: (session: CallSession) => void;
 }
@@ -14,6 +15,7 @@ export const SessionCard: React.FC<SessionCardProps> = ({
   session,
   onViewTranscript,
   onStartSession,
+  onEndSession,
   onDeleteSession,
   onExportSession
 }) => {
@@ -166,12 +168,19 @@ export const SessionCard: React.FC<SessionCardProps> = ({
           )}
         </div>
 
-        <button
-          className="btn-view-transcript"
-          onClick={() => onViewTranscript(session)}
-        >
-          View Transcript
-        </button>
+        <div className="card-footer-actions">
+          {session.status === "Live" && (
+            <button className="btn-view-transcript btn-end-session" onClick={() => onEndSession(session)}>
+              End Session
+            </button>
+          )}
+          <button
+            className="btn-view-transcript"
+            onClick={() => onViewTranscript(session)}
+          >
+            View Transcript
+          </button>
+        </div>
       </div>
     </div>
   );

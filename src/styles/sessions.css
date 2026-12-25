@@ -644,6 +644,22 @@
   color: #0f172a;
 }
 
+.card-footer-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-end-session {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.btn-end-session:hover {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
 /* Empty State */
 .empty-sessions-card {
   background: #ffffff;

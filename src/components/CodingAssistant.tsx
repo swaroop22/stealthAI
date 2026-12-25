@@ -204,6 +204,8 @@ export const CodingAssistant: React.FC<Props> = ({
   };
 
   const handleEndApp = () => {
+    // Closing the app would otherwise lose the transcript and leave the session "Live"
+    if (activeSession) onEndSession?.();
     const electron = (window as any).electronAPI;
     if (electron?.closeWindow) {
       electron.closeWindow();
@@ -272,7 +274,7 @@ export const CodingAssistant: React.FC<Props> = ({
       <div className="codingassist-floating-hud-container">
         
         {/* TOP HUD BAR */}
-        <div className="codingassist-hud-top">
+        <div className={`codingassist-hud-top ${activeSession ? "in-session" : ""}`}>
           {/* Left Indicator Buttons: Screen, Mic & Auto-Answer Toggle */}
           <div className="codingassist-indicators-group no-drag">
             <button

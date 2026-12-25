@@ -237,7 +237,9 @@ export default function App() {
       return;
     }
 
-    markSessionLive(session);
+    // It runs in the desktop app, so it isn't this page's active session
+    SessionService.updateSession(session.id, { status: "Live" });
+    setSessions(SessionService.getAllSessions());
     window.location.href = buildSessionLink(session);
     showToast(`Opening ${session.company} in StealthAI Desktop...`, "info");
     setTimeout(() => {
@@ -309,6 +311,17 @@ export default function App() {
     showToast(`Session for ${ended.company} ended (${ended.duration}) and saved to Call Sessions.`, "success");
   };
 
+  /** Ends a session from the list: one running in the desktop app, or left open when the page was closed. */
+  const handleEndListedSession = (session: CallSession) => {
+    if (session.id === activeSession?.id) {
+      handleEndSession();
+      return;
+    }
+    SessionService.updateSession(session.id, { status: "Ended", endedAt: new Date().toISOString() });
+    setSessions(SessionService.getAllSessions());
+    showToast(`Session for ${session.company} ended here. If it's open in the desktop app, click End Call there too.`, "success");
+  };
+
   const handleDeleteSession = (sessionId: string) => {
     SessionService.deleteSession(sessionId);
     if (activeSession?.id === sessionId) {
@@ -359,6 +372,7 @@ export default function App() {
           activeSession={activeSession}
           onCreateSession={handleCreateSession}
           onStartSession={handleStartSession}
+          onEndSession={handleEndListedSession}
           onDeleteSession={handleDeleteSession}
           onExportSession={handleExportCallSession}
           onSwitchToHUD={() => setViewMode("overlay")}
