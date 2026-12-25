@@ -138,7 +138,7 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
             <DownloadView showToast={showToast} onSwitchToHUD={onSwitchToHUD} />
           ) : activeNav === "recordings" ? (
             <RecordingsView sessions={sessions} onOpenSession={setSelectedDetailSession} />
-          ) : activeNav === "resumes" || activeNav === "resumeMaker" ? (
+          ) : activeNav === "resumes" ? (
             resumesPage
           ) : (
             <>

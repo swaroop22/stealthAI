@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { CallSessionsDashboard } from "../../components/ParakeetDashboard/CallSessionsDashboard";
 import { CreateSessionModal } from "../../components/ParakeetDashboard/CreateSessionModal";
 import { SessionCard } from "../../components/ParakeetDashboard/SessionCard";
@@ -191,7 +191,7 @@ describe("Stealth AI Call Sessions Components", () => {
   describe("<CallSessionsDashboard />", () => {
     const testSessions = [TEST_MOCK_SESSION, TEST_BEACON_SESSION];
 
-    it.each(["Resumes", "Resume Maker"])("shows %s as a page without opening a modal", (label) => {
+    it("lists only pages that exist, and shows Resumes without opening a modal", () => {
       const onOpenResumeModal = vi.fn();
       render(
         <CallSessionsDashboard
@@ -208,7 +208,14 @@ describe("Stealth AI Call Sessions Components", () => {
           showToast={vi.fn()}
         />
       );
-      fireEvent.click(screen.getByRole("button", { name: label }));
+      const items = within(screen.getByRole("navigation")).getAllByRole("button");
+      expect(items.map((item) => item.querySelector(".nav-label")?.textContent)).toEqual([
+        "Call Sessions",
+        "Recordings",
+        "Resumes",
+        "Desktop App"
+      ]);
+      fireEvent.click(screen.getByRole("button", { name: "Resumes" }));
 
       expect(screen.getByText("Resumes page")).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Call Sessions" })).not.toBeInTheDocument();
