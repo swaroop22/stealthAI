@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { X, Briefcase, Phone, Bot, Sparkles, Video, ChevronDown, AlertCircle, Play, ArrowLeft, Upload } from "lucide-react";
 import type { SessionType, AssistantMode, CreateSessionInput } from "../../types";
-import { SessionService, ResumeOption, DocumentOption } from "../../services/sessionService";
+import { SessionService, DOCUMENT_TEXT_LIMIT, ResumeOption, DocumentOption } from "../../services/sessionService";
 import { ResumeParser } from "../../services/resumeParser";
 import { PasteJobLinkModal } from "./PasteJobLinkModal";
 
@@ -122,28 +122,22 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
     setIsUploadingDoc(true);
     showToast(`Uploading ${file.name}...`, "info");
     try {
-      let rawText = "";
-      if (file.name.toLowerCase().endsWith(".pdf")) {
-        try {
-          const { rawText: pdfText } = await ResumeParser.parseFile(file);
-          rawText = pdfText;
-        } catch {
-          rawText = await file.text();
-        }
-      } else {
-        rawText = await file.text();
-      }
-
+      const { rawText } = await ResumeParser.parseFile(file);
       const added = SessionService.addDocument({
         name: file.name,
         size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-        description: rawText.slice(0, 300)
+        text: rawText.slice(0, DOCUMENT_TEXT_LIMIT)
       });
 
       const updatedDocs = SessionService.getAvailableDocuments();
       setDocuments(updatedDocs);
       setSelectedDocId(added.id);
-      showToast(`✓ Uploaded document ${file.name}!`, "success");
+      showToast(
+        rawText.length > DOCUMENT_TEXT_LIMIT
+          ? `Added ${file.name}. It's long, so the AI uses the first ${DOCUMENT_TEXT_LIMIT.toLocaleString()} characters.`
+          : `Added ${file.name}.`,
+        "success"
+      );
     } catch (err: any) {
       showToast(err.message || "Failed to upload document.", "error");
     } finally {
@@ -200,7 +194,8 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
       jobDescription: jobDescription.trim(),
       resumeFileName: chosenResume?.name,
       resumeText: chosenResume?.text,
-      documentName: chosenDoc ? chosenDoc.name : undefined,
+      documentName: chosenDoc?.name,
+      documentText: chosenDoc?.text,
       preferences: {
         mode,
         autoAnswer,
@@ -491,7 +486,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                       <input
                         ref={docFileInputRef}
                         type="file"
-                        accept=".pdf,.txt,.docx"
+                        accept=".pdf,.txt,.md"
                         style={{ display: "none" }}
                         onChange={handleDirectDocUpload}
                       />
@@ -513,8 +508,8 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                             {documents.length === 0 ? "No documents uploaded" : "None / Skip document"}
                           </option>
                           {documents.map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.name}
+                            <option key={d.id} value={d.id} disabled={!d.text}>
+                              {d.text ? d.name : `${d.name} (upload again to use)`}
                             </option>
                           ))}
                           <option value="upload_doc">+ Upload New Document...</option>

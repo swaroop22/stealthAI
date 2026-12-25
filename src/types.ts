@@ -80,6 +80,7 @@ export interface CallSession {
   resumeFileName?: string;
   resumeText?: string;
   documentName?: string;
+  documentText?: string;
   date: string;
   createdAt: string;
   endedAt?: string;
@@ -99,5 +100,6 @@ export interface CreateSessionInput {
   resumeFileName?: string;
   resumeText?: string;
   documentName?: string;
+  documentText?: string;
   preferences?: Partial<SessionPreferences>;
 }

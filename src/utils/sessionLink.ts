@@ -1,4 +1,5 @@
 import type { AssistantMode, CallSession, CreateSessionInput, SessionType } from "../types";
+import { DOCUMENT_TEXT_LIMIT } from "../services/sessionService";
 
 // Links open the desktop app from the website: stealthai://start-session?id=...&company=...&data=...
 // Any website can create one, so everything read from a link is checked and shortened.
@@ -34,22 +35,27 @@ const text = (value: unknown, maxLength: number) =>
   typeof value === "string" && value.trim() ? value.slice(0, maxLength) : undefined;
 
 export function buildSessionLink(session: CallSession, isWindows = /Windows/.test(navigator.userAgent)): string {
-  const { id, company, sessionType, role, jobDescription, resumeFileName, resumeText, documentName, preferences } = session;
+  const { id, company, sessionType, role, jobDescription, resumeFileName, resumeText, documentName, documentText, preferences } = session;
   const details = {
     sessionType,
     role,
     jobDescription: text(jobDescription, 10_000),
-    documentName,
     mode: preferences?.mode,
     autoAnswer: preferences?.autoAnswer,
     customInstructions: text(preferences?.customInstructions, 4_000)
   };
   const base = `stealthai://start-session?id=${encodeURIComponent(id)}&company=${encodeURIComponent(company)}`;
-  const full = `${base}&data=${encode({ ...details, resumeFileName, resumeText: text(resumeText, 30_000) })}`;
+  const full = `${base}&data=${encode({
+    ...details,
+    resumeFileName,
+    resumeText: text(resumeText, 30_000),
+    documentName,
+    documentText: text(documentText, DOCUMENT_TEXT_LIMIT)
+  })}`;
   // Windows drops long links, so send as much as fits
   if (!isWindows || full.length <= WINDOWS_MAX_LENGTH) return full;
-  const withoutResume = `${base}&data=${encode(details)}`;
-  return withoutResume.length <= WINDOWS_MAX_LENGTH ? withoutResume : base;
+  const withoutFiles = `${base}&data=${encode(details)}`;
+  return withoutFiles.length <= WINDOWS_MAX_LENGTH ? withoutFiles : base;
 }
 
 export function parseSessionLink(url: string): LinkedSession | null {
@@ -61,6 +67,7 @@ export function parseSessionLink(url: string): LinkedSession | null {
 
   const data = decode(params.get("data") ?? "");
   const resumeText = text(data.resumeText, 30_000);
+  const documentText = text(data.documentText, DOCUMENT_TEXT_LIMIT);
   return {
     id,
     input: {
@@ -70,7 +77,8 @@ export function parseSessionLink(url: string): LinkedSession | null {
       jobDescription: text(data.jobDescription, 10_000) ?? "",
       resumeText,
       resumeFileName: resumeText && (text(data.resumeFileName, 200) ?? "Resume"),
-      documentName: text(data.documentName, 200),
+      documentText,
+      documentName: documentText && (text(data.documentName, 200) ?? "Document"),
       preferences: {
         mode: MODES.find((mode) => mode === data.mode),
         autoAnswer: typeof data.autoAnswer === "boolean" ? data.autoAnswer : undefined,

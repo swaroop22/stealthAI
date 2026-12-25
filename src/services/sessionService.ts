@@ -12,11 +12,15 @@ export interface ResumeOption {
   uploadedAt: string;
 }
 
+/** How much of an attached document the AI is given; more would slow every answer down. */
+export const DOCUMENT_TEXT_LIMIT = 12_000;
+
 export interface DocumentOption {
   id: string;
   name: string;
   size: string;
-  description?: string;
+  /** Missing on documents saved before their text was kept. */
+  text?: string;
   uploadedAt: string;
 }
 
@@ -108,6 +112,7 @@ export class SessionService {
       resumeFileName: input.resumeFileName,
       resumeText: input.resumeText,
       documentName: input.documentName,
+      documentText: input.documentText,
       date: formattedDate,
       createdAt: now.toISOString(),
       status: "Ready",

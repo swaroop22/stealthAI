@@ -186,10 +186,48 @@ describe("Stealth AI Call Sessions Components", () => {
       expect(screen.queryByText("Samatha_D.pdf")).not.toBeInTheDocument();
       expect(screen.queryByText("Alex_Morgan_Systems.pdf")).not.toBeInTheDocument();
     });
+
+    it("attaches an uploaded document's text to the session", async () => {
+      localStorage.clear();
+      const onCreate = vi.fn();
+      const { container } = render(
+        <CreateSessionModal isOpen={true} onClose={vi.fn()} onCreateSession={onCreate} onOpenResumeModal={vi.fn()} showToast={vi.fn()} />
+      );
+      const file = new File(["x"], "notes.txt");
+      file.text = async () => "Launch date: 5 March";
+      fireEvent.change(container.querySelectorAll("input[type=file]")[1], { target: { files: [file] } });
+      await screen.findByRole("option", { name: "notes.txt" });
+      fireEvent.change(screen.getByPlaceholderText("Enter company name"), { target: { value: "Acme" } });
+      fireEvent.change(screen.getByPlaceholderText("Enter job description"), { target: { value: "Role" } });
+      fireEvent.click(screen.getByRole("button", { name: /next/i }));
+      fireEvent.click(container.querySelector("#btn-create-session-launch, .btn-modal-create, .modal-footer-actions button:last-child")!);
+
+      expect(onCreate.mock.calls[0][0]).toMatchObject({ documentName: "notes.txt", documentText: "Launch date: 5 March" });
+    });
   });
 
   describe("<CallSessionsDashboard />", () => {
     const testSessions = [TEST_MOCK_SESSION, TEST_BEACON_SESSION];
+
+    it("labels a session that has not been started", () => {
+      render(
+        <CallSessionsDashboard
+          sessions={[{ ...TEST_MOCK_SESSION, status: "Ready" }, TEST_BEACON_SESSION]}
+          activeSession={null}
+          onCreateSession={vi.fn()}
+          onStartSession={vi.fn()}
+          onDeleteSession={vi.fn()}
+          onExportSession={vi.fn()}
+          onSwitchToHUD={vi.fn()}
+          onOpenSettings={vi.fn()}
+          onOpenResumeModal={vi.fn()}
+          resumesPage={null}
+          showToast={vi.fn()}
+        />
+      );
+      expect(screen.getAllByText("Not started")).toHaveLength(1);
+      expect(screen.getAllByText("Ended")).toHaveLength(1);
+    });
 
     it("lists only pages that exist, and shows Resumes without opening a modal", () => {
       const onOpenResumeModal = vi.fn();

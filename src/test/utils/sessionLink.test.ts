@@ -15,6 +15,7 @@ describe("session links", () => {
     resumeFileName: "résumé.pdf",
     resumeText: "Zoë 李 ".repeat(500),
     documentName: "notes.pdf",
+    documentText: "Launch date: 5 March",
     preferences: { mode: "behavioral" as const, autoAnswer: false, customInstructions: "Be brief" }
   };
 

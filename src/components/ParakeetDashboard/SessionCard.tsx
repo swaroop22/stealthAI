@@ -160,8 +160,8 @@ export const SessionCard: React.FC<SessionCardProps> = ({
           ) : (
             <span className="status-ended">
               <span className="ended-dot"></span>
-              <span className="status-name">Ended</span>
-              <span className="duration-text">{session.duration || "0m 00s"}</span>
+              <span className="status-name">{session.status === "Ready" ? "Not started" : "Ended"}</span>
+              {session.status !== "Ready" && <span className="duration-text">{session.duration || "0m 00s"}</span>}
             </span>
           )}
         </div>

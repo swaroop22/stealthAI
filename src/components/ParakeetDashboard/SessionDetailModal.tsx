@@ -73,7 +73,7 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
               <div className="detail-title-row">
                 <h2 className="detail-company-title">{session.company}</h2>
                 <span className="badge-tag session-type">{session.sessionType}</span>
-                <span className="badge-status-pill">{session.status}</span>
+                <span className="badge-status-pill">{session.status === "Ready" ? "Not started" : session.status}</span>
               </div>
               <p className="detail-role-subtitle">{session.role}</p>
             </div>
@@ -210,6 +210,16 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
                   </div>
                 )}
               </div>
+
+              {session.documentName && (
+                <div className="context-detail-card">
+                  <h4 className="context-card-title">Attached Document</h4>
+                  <p className="context-card-value">
+                    📄 {session.documentName}
+                    {!session.documentText && " (not read by the AI: added before document text was saved)"}
+                  </p>
+                </div>
+              )}
 
               <div className="context-detail-card">
                 <h4 className="context-card-title">Job Description &amp; Requirements</h4>

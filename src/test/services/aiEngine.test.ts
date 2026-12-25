@@ -58,6 +58,16 @@ describe('aiEngine service', () => {
   });
 
   describe('regressions found in live testing', () => {
+    it("gives the AI the session's attached document", async () => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 500 }));
+      await AIEngine.generateStreamingResponse(
+        'When do we launch?', 'coding', mockProfile, null, { provider: 'openai', apiKey: 'test-key-123', model: 'gpt-4o' },
+        { onToken: () => {}, onComplete: () => {}, onError: () => {} },
+        undefined, { company: 'Acme', documentName: 'notes.txt', documentText: 'Launch date: 5 March' }
+      );
+      expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('Launch date: 5 March');
+    });
+
     afterEach(() => {
       AIEngine.setLocalOnly(false);
       vi.unstubAllGlobals();

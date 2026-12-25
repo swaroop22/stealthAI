@@ -266,9 +266,13 @@ export default function App() {
     let session = SessionService.getSession(id);
     if (!session) {
       session = input && SessionService.createSession(input, id);
-    } else if (input?.resumeText) {
-      // The resume may have been changed on the website since the last launch
-      session = SessionService.updateSession(id, { resumeText: input.resumeText, resumeFileName: input.resumeFileName });
+    } else if (input) {
+      // These may be newer on the website, or missing from a session saved by an older version
+      const { resumeText, resumeFileName, documentText, documentName } = input;
+      session = SessionService.updateSession(id, {
+        ...(resumeText && { resumeText, resumeFileName }),
+        ...(documentText && { documentText, documentName })
+      });
     }
     // Any website can open this link, so it must not turn the microphone on by itself
     if (session) handleLaunchInDesktop(session, false);

@@ -75,7 +75,9 @@ export function useAnswers({ profile, aiConfig, activeSnippet, activeSession, sh
             role: activeSession.role,
             jobDescription: activeSession.jobDescription,
             sessionType: activeSession.sessionType,
-            customInstructions: activeSession.preferences?.customInstructions
+            customInstructions: activeSession.preferences?.customInstructions,
+            documentName: activeSession.documentName,
+            documentText: activeSession.documentText
           }
         : undefined;
 
