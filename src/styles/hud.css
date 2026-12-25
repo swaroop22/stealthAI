@@ -257,33 +257,6 @@
   line-height: 1.2;
 }
 
-/* A session adds two buttons, so shortcut hints (also in the tooltips) make room for them.
-   Names shorten before the menu and close button can be pushed out of the window. */
-.in-session .codingassist-kbd {
-  display: none;
-}
-
-.in-session .codingassist-actions-group {
-  min-width: 0;
-}
-
-.in-session .codingassist-pill-active-session,
-.in-session .codingassist-pill-model {
-  flex-shrink: 1;
-  min-width: 0;
-  max-width: 150px;
-}
-
-.in-session .codingassist-pill-active-session .pill-text,
-.in-session .codingassist-pill-model .pill-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.in-session .codingassist-controls-group {
-  flex-shrink: 0;
-}
-
 /* Right Controls */
 .codingassist-controls-group {
   display: flex;
@@ -1416,4 +1389,32 @@
 .btn-overlay-mode:hover {
   background: #1d4ed8;
   transform: translateY(-1px);
+}
+
+/* A session adds two buttons, so shortcut hints (also in the tooltips) make room for them.
+   Names shorten before the menu and close button can be pushed out of the window. */
+.in-session .codingassist-kbd {
+  display: none;
+}
+
+.in-session .codingassist-actions-group {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.in-session .codingassist-pill-active-session,
+.in-session .codingassist-pill-model {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 150px;
+}
+
+.in-session .codingassist-pill-active-session .pill-text,
+.in-session .codingassist-pill-model .pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.in-session .codingassist-controls-group {
+  flex-shrink: 0;
 }
