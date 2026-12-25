@@ -109,7 +109,7 @@ Specialized in Python and React.
   it("parseFile throws descriptive error when text content is empty", async () => {
     const emptyFile = new File(["   "], "empty.txt", { type: "text/plain" });
     await expect(ResumeParser.parseFile(emptyFile)).rejects.toThrow(
-      "Could not extract text from the file"
+      "No text found in this file"
     );
   });
 

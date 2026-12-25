@@ -43,6 +43,9 @@ export class ResumeParser {
   public static async parseFile(file: File): Promise<{ profile: CandidateProfile; rawText: string }> {
     let rawText = "";
 
+    if (/\.docx?$/i.test(file.name)) {
+      throw new Error("Word files can't be read yet. Save it as a PDF and upload that.");
+    }
     if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
       try {
         rawText = await this.extractPdfWithPdfJs(file);
@@ -55,7 +58,7 @@ export class ResumeParser {
     }
 
     if (!rawText || rawText.trim().length === 0) {
-      throw new Error("Could not extract text from the file. Please switch to 'Paste Resume Text' to paste directly.");
+      throw new Error("No text found in this file. If it's a scanned PDF, upload a version with selectable text.");
     }
 
     const profile = this.analyzeResumeText(rawText, file.name);

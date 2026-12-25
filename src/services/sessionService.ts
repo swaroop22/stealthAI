@@ -261,21 +261,6 @@ export class SessionService {
     return savedResume;
   }
 
-  /** A name no saved resume with different text is using, so adding one never replaces another. */
-  public static uniqueResumeName(name: string, text: string): string {
-    const list = this.getAvailableResumes();
-    const isTaken = (candidate: string) =>
-      list.some((r) => r.name.toLowerCase() === candidate.toLowerCase() && r.text !== text);
-    if (!isTaken(name)) return name;
-
-    const dot = name.lastIndexOf(".");
-    const base = dot > 0 ? name.slice(0, dot) : name;
-    const extension = dot > 0 ? name.slice(dot) : "";
-    let copy = 2;
-    while (isTaken(`${base} (${copy})${extension}`)) copy++;
-    return `${base} (${copy})${extension}`;
-  }
-
   public static deleteResume(name: string): void {
     const isTarget = (other?: string) => other?.toLowerCase() === name.toLowerCase();
     const remaining = this.getAvailableResumes().filter((r) => !isTarget(r.name));

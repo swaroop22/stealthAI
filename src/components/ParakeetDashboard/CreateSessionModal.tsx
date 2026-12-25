@@ -409,7 +409,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                               onOpenResumeModal();
                             }
                           }}
-                          title="Direct file upload (PDF, TXT, DOCX)"
+                          title="Direct file upload (PDF, TXT)"
                           style={{
                             background: "none",
                             border: "none",
@@ -430,7 +430,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                       <input
                         ref={resumeFileInputRef}
                         type="file"
-                        accept=".pdf,.txt,.docx"
+                        accept=".pdf,.txt"
                         style={{ display: "none" }}
                         onChange={handleDirectResumeUpload}
                       />
@@ -464,7 +464,7 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
                             </option>
                           ))}
                           <option value="upload_new">+ Upload New Resume...</option>
-                          <option value="open_resume_modal">📋 Open Resume Studio / Paste...</option>
+                          <option value="open_resume_modal">📋 Manage Resumes...</option>
                         </select>
                         <ChevronDown size={14} className="select-arrow-icon" />
                       </div>
