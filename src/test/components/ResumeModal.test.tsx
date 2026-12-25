@@ -28,8 +28,7 @@ describe("<ResumeModal />", () => {
     profile: mockProfile,
     onSaveProfile: vi.fn(),
     onClose: vi.fn(),
-    showToast: vi.fn(),
-    onTriggerTestQuestion: vi.fn()
+    showToast: vi.fn()
   };
 
   it("does not render when isOpen is false", () => {
@@ -37,13 +36,26 @@ describe("<ResumeModal />", () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders modal header and tab options when open", () => {
-    render(<ResumeModal {...defaultProps} />);
+  it("shows only the resumes and an upload button", () => {
+    SessionService.addResume({ name: "data.pdf", size: "1 KB", text: "Jane Doe" });
+    render(<ResumesPage {...defaultProps} />);
 
-    expect(screen.getByText(/Resume & Background Ingestion/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Upload Resume File/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Paste Resume Text/i })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Extracted Candidate Persona/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Upload resume",
+      "Use data.pdf",
+      "Delete data.pdf"
+    ]);
+  });
+
+  it("adds an uploaded resume and uses it", async () => {
+    const onSaveProfile = vi.fn();
+    const { container } = render(<ResumesPage {...defaultProps} onSaveProfile={onSaveProfile} />);
+    const file = new File(["Jane Doe"], "new.txt");
+    file.text = async () => "Jane Doe\nData Engineer";
+    fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [file] } });
+
+    expect(await screen.findByText("new.txt")).toBeInTheDocument();
+    expect(onSaveProfile).toHaveBeenCalledWith(expect.objectContaining({ name: "Jane Doe", resumeFileName: "new.txt" }));
   });
 
   it("calls onClose when close button is clicked", () => {

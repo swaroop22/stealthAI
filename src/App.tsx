@@ -337,12 +337,6 @@ export default function App() {
     showToast("Session report exported as JSON", "success");
   };
 
-  const handleTestQuestion = (question: string) => {
-    auto.markAnswered(question);
-    addTranscriptItem(question, "Interviewer");
-    triggerGeneration(question);
-  };
-
   return (
     <>
       {viewMode === "sessions" && (
@@ -361,11 +355,6 @@ export default function App() {
               profile={profile}
               onSaveProfile={setProfile}
               showToast={showToast}
-              onTriggerTestQuestion={(question) => {
-                handleTestQuestion(question);
-                // The dashboard doesn't show answers
-                setViewMode("overlay");
-              }}
             />
           }
           showToast={showToast}
@@ -478,7 +467,6 @@ export default function App() {
         onSaveProfile={setProfile}
         onClose={() => setIsResumeModalOpen(false)}
         showToast={showToast}
-        onTriggerTestQuestion={handleTestQuestion}
       />
 
       <SettingsModal
