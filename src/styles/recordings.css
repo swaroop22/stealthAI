@@ -331,3 +331,29 @@
   font-size: 0.9rem;
   color: #0f172a;
 }
+
+.drive-connect label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.drive-connect input {
+  width: min(100%, 440px);
+  padding: 9px 12px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+}
+
+.transcript-create:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.drive-disconnect {
+  margin-left: 12px;
+}

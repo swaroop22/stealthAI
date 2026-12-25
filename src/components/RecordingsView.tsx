@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { AudioLines, Download, FileText, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
+import { AudioLines, Download, ExternalLink, FileText, Pause, Play, RotateCcw, RotateCw, X } from "lucide-react";
+import { driveFileLink, DriveSignInExpired, fetchDriveFile, signOut } from "../services/driveService";
 import { fetchRecordings, findSession, recordingUrl, type Recording } from "../services/recordingsService";
 import type { CallSession } from "../types";
+import { DriveConnect } from "./DriveConnect";
 import { RecordingTranscript } from "./RecordingTranscript";
 
 const SPEEDS = [1, 1.25, 1.5, 2];
@@ -45,10 +47,13 @@ function groupByDay(recordings: Recording[]): [string, Recording[]][] {
 
 export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSession[]; onOpenSession: (session: CallSession) => void }) {
   const [recordings, setRecordings] = useState<Recording[] | null>(null);
-  const [error, setError] = useState(false);
+  // The website has no local recordings, so it offers Google Drive instead
+  const [needsDrive, setNeedsDrive] = useState(false);
+  const [driveNotice, setDriveNotice] = useState("");
   const [openTranscript, setOpenTranscript] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [driveSrc, setDriveSrc] = useState("");
   const [current, setCurrent] = useState<Recording | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -60,8 +65,40 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
   useEffect(() => {
     fetchRecordings()
       .then(setRecordings)
-      .catch(() => setError(true));
+      .catch(() => setNeedsDrive(true));
   }, []);
+
+  const disconnectDrive = (notice = "") => {
+    signOut();
+    setCurrent(null);
+    setRecordings(null);
+    setDriveNotice(notice);
+    setNeedsDrive(true);
+  };
+
+  // Drive needs a sign-in header, which an audio element cannot send, so download the file first
+  useEffect(() => {
+    if (!current?.driveId) return;
+    let active = true;
+    let objectUrl = "";
+    fetchDriveFile(current.driveId)
+      .then((res) => res.blob())
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setDriveSrc(objectUrl);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof DriveSignInExpired) disconnectDrive(err.message);
+        else setHasFailed(true);
+      });
+    return () => {
+      active = false;
+      setDriveSrc("");
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [current]);
 
   const handleTranscribed = (fileName: string, transcriptFile: string) =>
     setRecordings((prev) => prev?.map((r) => (r.fileName === fileName ? { ...r, transcriptFile } : r)) ?? null);
@@ -121,6 +158,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
     if (audioRef.current) audioRef.current.playbackRate = next;
   };
 
+  const audioSrc = current?.driveId ? driveSrc : current ? recordingUrl(current.fileName) : "";
   const total = recordings?.reduce((sum, r) => sum + r.durationSeconds, 0) ?? 0;
 
   return (
@@ -130,19 +168,25 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
         {recordings && recordings.length > 0 && (
           <p className="dashboard-page-subtitle">
             {recordings.length} {recordings.length === 1 ? "recording" : "recordings"}, {formatTotal(total)} in total
+            {recordings[0].driveId && (
+              <button className="recording-link drive-disconnect" onClick={() => disconnectDrive()}>
+                Disconnect Google Drive
+              </button>
+            )}
           </p>
         )}
       </header>
 
-      {error && (
-        <div className="recordings-empty">
-          <h2>Recordings are not available</h2>
-          <p>
-            Start the local server with <code>npm run dev</code>, then reload this page.
-          </p>
-        </div>
+      {needsDrive && (
+        <DriveConnect
+          notice={driveNotice}
+          onConnected={(found) => {
+            setRecordings(found);
+            setNeedsDrive(false);
+          }}
+        />
       )}
-      {!error && !recordings && <p className="recordings-loading">Loading recordings…</p>}
+      {!needsDrive && !recordings && <p className="recordings-loading">Loading recordings…</p>}
       {recordings?.length === 0 && (
         <div className="recordings-empty">
           <AudioLines size={28} />
@@ -187,9 +231,15 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
                   </div>
                   <span className="recording-length">{formatLength(recording.durationSeconds)}</span>
                   <span className="recording-size">{(recording.sizeBytes / 1e6).toFixed(1)} MB</span>
-                  <a className="recording-icon" href={recordingUrl(recording.fileName)} download={recording.fileName} aria-label={`Download recording from ${day}, ${time}`} title="Download">
-                    <Download size={16} />
-                  </a>
+                  {recording.driveId ? (
+                    <a className="recording-icon" href={driveFileLink(recording.driveId)} target="_blank" rel="noopener noreferrer" aria-label={`Open recording from ${day}, ${time} in Google Drive`} title="Open in Google Drive">
+                      <ExternalLink size={16} />
+                    </a>
+                  ) : (
+                    <a className="recording-icon" href={recordingUrl(recording.fileName)} download={recording.fileName} aria-label={`Download recording from ${day}, ${time}`} title="Download">
+                      <Download size={16} />
+                    </a>
+                  )}
                   {isOpen && (
                     <div className="recording-transcript">
                       <RecordingTranscript recording={recording} onTranscribed={(file) => handleTranscribed(recording.fileName, file)} />
@@ -207,7 +257,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
           <audio
             key={current.fileName}
             ref={audioRef}
-            src={recordingUrl(current.fileName)}
+            src={audioSrc || undefined}
             preload="metadata"
             onLoadedMetadata={handleLoadedMetadata}
             onTimeUpdate={(e) => isReady && setPosition(e.currentTarget.currentTime)}
@@ -217,7 +267,7 @@ export function RecordingsView({ sessions, onOpenSession }: { sessions: CallSess
           />
           <div className="player-title">
             <strong>{timeOfDay(current.startedAt)}</strong>
-            <span>{dayLabel(current.startedAt)}</span>
+            <span>{current.driveId && !audioSrc && !hasFailed ? "Downloading…" : dayLabel(current.startedAt)}</span>
           </div>
           {hasFailed ? (
             <p className="player-error" role="alert">This file could not be played. It may be incomplete.</p>

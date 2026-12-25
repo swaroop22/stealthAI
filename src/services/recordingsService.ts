@@ -1,5 +1,6 @@
 import type { CallSession } from "../types";
 import { decodeToWav } from "../utils/wav";
+import { fetchDriveFile } from "./driveService";
 
 export interface Recording {
   fileName: string;
@@ -7,6 +8,9 @@ export interface Recording {
   durationSeconds: number;
   sizeBytes: number;
   transcriptFile: string | null;
+  /** Set when the recording comes from Google Drive instead of this computer. */
+  driveId?: string;
+  driveTranscriptId?: string;
 }
 
 export interface TranscriptLine {
@@ -42,6 +46,12 @@ export function parseTranscript(text: string): TranscriptLine[] | null {
   const lines = text.split("\n").filter((line) => line.trim());
   const parsed = lines.map((line) => /^\[((?:\d+:)?\d+:\d\d)\] (.*)$/.exec(line));
   return parsed.length > 0 && parsed.every(Boolean) ? parsed.map((m) => ({ time: m![1], text: m![2] })) : null;
+}
+
+export async function fetchTranscript(recording: Recording): Promise<string> {
+  const res = recording.driveTranscriptId ? await fetchDriveFile(recording.driveTranscriptId) : await fetch(recordingUrl(recording.transcriptFile!));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
 }
 
 /** Transcribes on this computer and returns the name of the saved transcript. */

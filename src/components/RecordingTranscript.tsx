@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { parseTranscript, recordingUrl, transcribeRecording, type Recording } from "../services/recordingsService";
+import { fetchTranscript, parseTranscript, transcribeRecording, type Recording } from "../services/recordingsService";
 
 /** Shows a recording's transcript, or a button that creates one on this computer. */
 export function RecordingTranscript({ recording, onTranscribed }: { recording: Recording; onTranscribed: (transcriptFile: string) => void }) {
@@ -10,16 +10,15 @@ export function RecordingTranscript({ recording, onTranscribed }: { recording: R
   const [isWorking, setIsWorking] = useState(false);
 
   useEffect(() => {
-    if (!transcriptFile) return;
+    if (!recording.transcriptFile) return;
     let active = true;
-    fetch(recordingUrl(transcriptFile))
-      .then((res) => (res.ok ? res.text() : Promise.reject(new Error())))
+    fetchTranscript(recording)
       .then((loaded) => active && setText(loaded))
       .catch(() => active && setError("The transcript could not be loaded."));
     return () => {
       active = false;
     };
-  }, [transcriptFile]);
+  }, [recording]);
 
   const transcribe = async () => {
     setIsWorking(true);
@@ -34,6 +33,9 @@ export function RecordingTranscript({ recording, onTranscribed }: { recording: R
   };
 
   if (error) return <p className="transcript-status error" role="alert">{error}</p>;
+  if (!transcriptFile && recording.driveId) {
+    return <p className="transcript-status">No transcript yet. Create one on the Mac that made this recording, and it will sync here.</p>;
+  }
   if (!transcriptFile) {
     return (
       <div className="transcript-status">
