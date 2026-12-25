@@ -66,8 +66,8 @@ export const CreateSessionModal: React.FC<CreateSessionModalProps> = ({
       setResumes(list);
       if (e?.detail?.id) {
         setSelectedResumeId(e.detail.id);
-      } else if (list.length > 0 && selectedResumeId === "none") {
-        setSelectedResumeId(list[0].id);
+      } else if (!list.some((r) => r.id === selectedResumeId)) {
+        setSelectedResumeId(list[0]?.id ?? "none");
       }
     };
 

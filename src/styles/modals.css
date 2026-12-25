@@ -610,6 +610,99 @@
   color: var(--accent-cyan);
 }
 
+.resume-modal-card .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.saved-resumes {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 260px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.saved-resume {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-sm);
+  background: rgba(11, 17, 32, 0.5);
+}
+
+.saved-resume > svg {
+  flex-shrink: 0;
+}
+
+.saved-resume.in-use {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.saved-resume-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.saved-resume-name {
+  color: var(--text-main);
+  font-size: 0.88rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-resume-meta,
+.saved-resumes-empty {
+  color: var(--text-dim);
+  font-size: 0.76rem;
+}
+
+.saved-resumes-empty {
+  margin: 0.75rem 0 0;
+  padding: 2rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.saved-resume-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #a7f3d0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.saved-resume-delete {
+  display: inline-flex;
+  padding: 0.4rem;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.saved-resume-delete:hover {
+  color: #fca5a5;
+}
+
 .resume-dropzone-wrapper {
   margin-top: 0.75rem;
 }

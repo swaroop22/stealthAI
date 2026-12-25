@@ -1,9 +1,9 @@
 import React, { useState } from "react";
-import { X, Upload, FileText, CheckCircle2, Sparkles, Code2, Layers, Award, Trash2, ArrowRight } from "lucide-react";
+import { X, Upload, FileText, CheckCircle2, Sparkles, Code2, Layers, Award, Trash2, ArrowRight, FolderOpen } from "lucide-react";
 import type { CandidateProfile } from "../types";
 import { ResumeParser } from "../services/resumeParser";
 import { EMPTY_PROFILE } from "../hooks/useProfile";
-import { SessionService } from "../services/sessionService";
+import { SessionService, type ResumeOption } from "../services/sessionService";
 
 interface Props {
   isOpen: boolean;
@@ -25,10 +25,39 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
   showToast,
   onTriggerTestQuestion
 }) => {
-  const [activeTab, setActiveTab] = useState<"upload" | "paste">("upload");
+  const [savedResumes, setSavedResumes] = useState<ResumeOption[]>(() => SessionService.getAvailableResumes());
+  const [activeTab, setActiveTab] = useState<"saved" | "upload" | "paste">(savedResumes.length > 0 ? "saved" : "upload");
   const [pasteText, setPasteText] = useState(profile.resumeText || "");
   const [parsing, setParsing] = useState(false);
   const [previewProfile, setPreviewProfile] = useState<CandidateProfile>(profile);
+
+  const activeResumeName = profile.resumeText ? SessionService.profileResumeName(profile).toLowerCase() : null;
+
+  const showSavedResumes = () => {
+    setSavedResumes(SessionService.getAvailableResumes());
+    setActiveTab("saved");
+  };
+
+  const handleUseResume = (resume: ResumeOption) => {
+    if (!resume.text) return;
+    const selected = ResumeParser.analyzeResumeText(resume.text, resume.name);
+    setPreviewProfile(selected);
+    setPasteText(resume.text);
+    onSaveProfile(selected);
+    showToast(`Now using ${resume.name} for your answers.`, "success");
+  };
+
+  const handleDeleteResume = (resume: ResumeOption) => {
+    if (!window.confirm(`Delete ${resume.name}? This can't be undone.`)) return;
+    SessionService.deleteResume(resume.name);
+    if (resume.name.toLowerCase() === activeResumeName) {
+      setPreviewProfile(EMPTY_PROFILE);
+      setPasteText("");
+      onSaveProfile(EMPTY_PROFILE);
+    }
+    setSavedResumes((prev) => prev.filter((r) => r.name !== resume.name));
+    showToast(`Deleted ${resume.name}.`, "info");
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -48,6 +77,7 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
         size: `${Math.max(1, Math.round(file.size / 1024))} KB`,
         text: rawText
       });
+      showSavedResumes();
       showToast(`Parsed and saved ${file.name}! AI has memorized your experience.`, "success");
     } catch (err: any) {
       showToast(err.message || "Failed to parse file.", "error");
@@ -60,16 +90,20 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
     if (!pasteText.trim()) return;
     setParsing(true);
     try {
-      const extracted = ResumeParser.analyzeResumeText(pasteText.trim(), "Pasted Resume Text");
+      const text = pasteText.trim();
+      const parsed = ResumeParser.analyzeResumeText(text);
+      const resumeName = SessionService.uniqueResumeName(`${parsed.name}_Resume.txt`, text);
+      const extracted = { ...parsed, resumeFileName: resumeName };
       setPreviewProfile(extracted);
 
       // AUTO-COMMIT: Automatically save to persistent storage!
       onSaveProfile(extracted);
       SessionService.addResume({
-        name: `${extracted.name || "Candidate"}_Resume.txt`,
+        name: resumeName,
         size: `${Math.max(1, Math.round(pasteText.length / 1024))} KB`,
-        text: pasteText.trim()
+        text
       });
+      showSavedResumes();
       showToast("Resume parsed and saved! AI has memorized your background.", "success");
     } finally {
       setParsing(false);
@@ -87,7 +121,7 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
     setPreviewProfile(cleared);
     setPasteText("");
     onSaveProfile(cleared);
-    showToast("Resume data cleared.", "info");
+    showToast("No resume in use. Your saved resumes are still in My Resumes.", "info");
   };
 
   const handleTestIntro = (questionText: string) => {
@@ -118,10 +152,16 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
           {/* Method Selector */}
           <div className="resume-tab-selector">
             <button
+              className={`resume-tab-btn ${activeTab === "saved" ? "active" : ""}`}
+              onClick={() => setActiveTab("saved")}
+            >
+              <FolderOpen size={14} /> My Resumes ({savedResumes.length})
+            </button>
+            <button
               className={`resume-tab-btn ${activeTab === "upload" ? "active" : ""}`}
               onClick={() => setActiveTab("upload")}
             >
-              <Upload size={14} /> Upload Resume File (.pdf, .txt, .md)
+              <Upload size={14} /> Upload Resume File
             </button>
             <button
               className={`resume-tab-btn ${activeTab === "paste" ? "active" : ""}`}
@@ -131,7 +171,49 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
             </button>
           </div>
 
-          {activeTab === "upload" ? (
+          {activeTab === "saved" ? (
+            savedResumes.length === 0 ? (
+              <p className="saved-resumes-empty">No saved resumes yet. Upload a file or paste your resume to add one.</p>
+            ) : (
+              <ul className="saved-resumes">
+                {savedResumes.map((resume) => {
+                  const inUse = resume.name.toLowerCase() === activeResumeName;
+                  return (
+                    <li key={resume.name} className={`saved-resume ${inUse ? "in-use" : ""}`}>
+                      <FileText size={18} className="text-accent" />
+                      <div className="saved-resume-info">
+                        <span className="saved-resume-name" title={resume.name}>{resume.name}</span>
+                        <span className="saved-resume-meta">
+                          {resume.size} · Added {new Date(resume.uploadedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      {inUse ? (
+                        <span className="saved-resume-badge"><CheckCircle2 size={13} /> In use</span>
+                      ) : (
+                        <button
+                          className="btn-secondary"
+                          disabled={!resume.text}
+                          title={resume.text ? undefined : "This resume's text wasn't saved. Upload it again to use it."}
+                          aria-label={`Use ${resume.name}`}
+                          onClick={() => handleUseResume(resume)}
+                        >
+                          Use
+                        </button>
+                      )}
+                      <button
+                        className="saved-resume-delete"
+                        aria-label={`Delete ${resume.name}`}
+                        title="Delete"
+                        onClick={() => handleDeleteResume(resume)}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : activeTab === "upload" ? (
             <div className="resume-dropzone-wrapper">
               <label className="resume-dropzone">
                 <input
@@ -269,8 +351,8 @@ const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
 
         <div className="modal-footer">
           {previewProfile.resumeText && (
-            <button className="btn-danger-outline" onClick={handleClearResume} title="Clear saved resume">
-              <Trash2 size={14} /> Clear Resume
+            <button className="btn-danger-outline" onClick={handleClearResume} title="Answer without a resume; saved resumes are kept">
+              <X size={14} /> Stop Using Resume
             </button>
           )}
           <button className="btn-secondary" onClick={onClose}>Close</button>

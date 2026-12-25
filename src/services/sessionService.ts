@@ -200,14 +200,14 @@ export class SessionService {
         if (profileStr) {
           const prof = JSON.parse(profileStr);
           if (prof?.resumeFileName || prof?.resumeText) {
-            const fileName = prof.resumeFileName || `${prof.name || "Candidate"}_Resume.txt`;
+            const fileName = this.profileResumeName(prof);
             const alreadyExists = clean.some(
               (r) => r.name.toLowerCase() === fileName.toLowerCase()
             );
             if (!alreadyExists && prof.resumeText) {
               const approximateKb = Math.max(1, Math.round(prof.resumeText.length / 1024));
               clean.unshift({
-                id: "resume-profile-active",
+                id: "resume-" + crypto.randomUUID(),
                 name: fileName,
                 size: `${approximateKb} KB`,
                 text: prof.resumeText,
@@ -259,6 +259,45 @@ export class SessionService {
       window.dispatchEvent(new CustomEvent("stealthai_resumes_updated", { detail: savedResume }));
     }
     return savedResume;
+  }
+
+  /** A name no saved resume with different text is using, so adding one never replaces another. */
+  public static uniqueResumeName(name: string, text: string): string {
+    const list = this.getAvailableResumes();
+    const isTaken = (candidate: string) =>
+      list.some((r) => r.name.toLowerCase() === candidate.toLowerCase() && r.text !== text);
+    if (!isTaken(name)) return name;
+
+    const dot = name.lastIndexOf(".");
+    const base = dot > 0 ? name.slice(0, dot) : name;
+    const extension = dot > 0 ? name.slice(dot) : "";
+    let copy = 2;
+    while (isTaken(`${base} (${copy})${extension}`)) copy++;
+    return `${base} (${copy})${extension}`;
+  }
+
+  public static deleteResume(name: string): void {
+    const isTarget = (other?: string) => other?.toLowerCase() === name.toLowerCase();
+    const remaining = this.getAvailableResumes().filter((r) => !isTarget(r.name));
+    localStorage.setItem(RESUMES_STORAGE_KEY, JSON.stringify(remaining));
+
+    // getAvailableResumes() re-adds the profile's resume, so a deleted one must leave the profile too
+    try {
+      const profile = JSON.parse(localStorage.getItem("stealthai_profile") || "null");
+      if (profile && isTarget(this.profileResumeName(profile))) {
+        delete profile.resumeText;
+        delete profile.resumeFileName;
+        localStorage.setItem("stealthai_profile", JSON.stringify(profile));
+      }
+    } catch {
+      // An unreadable profile has no resume to remove
+    }
+    window.dispatchEvent(new Event("stealthai_resumes_updated"));
+  }
+
+  /** The name the profile's current resume is saved under. */
+  public static profileResumeName(profile: { name?: string; resumeFileName?: string }): string {
+    return profile.resumeFileName || `${profile.name || "Candidate"}_Resume.txt`;
   }
 
   public static clearAllResumes(): void {

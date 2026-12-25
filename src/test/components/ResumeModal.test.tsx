@@ -2,11 +2,14 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { ResumeModal } from "../../components/ResumeModal";
+import { SessionService } from "../../services/sessionService";
+import { useProfile } from "../../hooks/useProfile";
 import type { CandidateProfile } from "../../types";
 
 describe("<ResumeModal />", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   const mockProfile: CandidateProfile = {
@@ -92,5 +95,60 @@ Frameworks: Kubernetes, Kafka
       expect.stringContaining("Resume parsed and saved"),
       "success"
     );
+  });
+
+  describe("saved resumes", () => {
+    const Wrapper = () => {
+      const [profile, setProfile] = useProfile();
+      return (
+        <>
+          <output data-testid="active">{profile.resumeFileName ?? "none"}</output>
+          <ResumeModal {...defaultProps} profile={profile} onSaveProfile={setProfile} />
+        </>
+      );
+    };
+
+    const paste = (text: string) => {
+      fireEvent.click(screen.getByRole("button", { name: /Paste Resume Text/i }));
+      fireEvent.change(screen.getByPlaceholderText(/Paste your full resume/i), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: /Parse & Memorize/i }));
+    };
+
+    it("opens on the saved list and switches between resumes", () => {
+      SessionService.addResume({ name: "data.pdf", size: "1 KB", text: "Jane Doe\nData Engineer" });
+      SessionService.addResume({ name: "backend.pdf", size: "1 KB", text: "Jane Doe\nBackend Engineer" });
+      render(<Wrapper />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Use data.pdf" }));
+      expect(screen.getByTestId("active")).toHaveTextContent("data.pdf");
+      expect(screen.getByDisplayValue("Data Engineer")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Use backend.pdf" }));
+      expect(screen.getByTestId("active")).toHaveTextContent("backend.pdf");
+      expect(screen.getByRole("button", { name: "Use data.pdf" })).toBeInTheDocument();
+    });
+
+    it("keeps both resumes when two are pasted for the same person", () => {
+      render(<Wrapper />);
+      paste("Jane Doe\nData Engineer");
+      paste("Jane Doe\nBackend Engineer");
+
+      expect(SessionService.getAvailableResumes().map((r) => r.name)).toEqual([
+        "Jane Doe_Resume (2).txt",
+        "Jane Doe_Resume.txt"
+      ]);
+      expect(screen.getByTestId("active")).toHaveTextContent("Jane Doe_Resume (2).txt");
+    });
+
+    it("deletes the resume in use without it coming back", () => {
+      vi.spyOn(window, "confirm").mockReturnValue(true);
+      SessionService.addResume({ name: "data.pdf", size: "1 KB", text: "Jane Doe\nData Engineer" });
+      render(<Wrapper />);
+      fireEvent.click(screen.getByRole("button", { name: "Use data.pdf" }));
+      fireEvent.click(screen.getByRole("button", { name: "Delete data.pdf" }));
+
+      expect(SessionService.getAvailableResumes()).toEqual([]);
+      expect(screen.getByTestId("active")).toHaveTextContent("none");
+    });
   });
 });
