@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AIEngine } from '../../services/aiEngine';
 import type { CandidateProfile } from '../../types';
 
@@ -57,88 +57,179 @@ describe('aiEngine service', () => {
     });
   });
 
-  describe('generateLocalSynthesis', () => {
-    // Access private static via reflection
-    const callLocalSynthesis = (prompt: string, mode: any = 'coding') => {
-      return (AIEngine as any).generateLocalSynthesis(prompt, mode, mockProfile, null);
+  describe('regressions found in live testing', () => {
+    afterEach(() => {
+      AIEngine.setLocalOnly(false);
+      vi.unstubAllGlobals();
+    });
+    const callbacks = () => ({ onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() });
+
+    it('sends Gemini no thinkingConfig, which some models reject with HTTP 400', async () => {
+      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('', { status: 400 }));
+      vi.stubGlobal('fetch', fetchMock);
+      await AIEngine.generateStreamingResponse('Q', 'coding', mockProfile, null, { provider: 'gemini', apiKey: 'test-key-123', model: 'gemini-3.5-flash-lite' }, callbacks());
+      expect(fetchMock).toHaveBeenCalled();
+      for (const [, init] of fetchMock.mock.calls) expect(String(init.body)).not.toContain('thinking');
+    });
+
+    it('says why no AI was used: local-only mode or a missing key', async () => {
+      const cb = callbacks();
+      await AIEngine.generateStreamingResponse('Q', 'coding', mockProfile, null, '', cb);
+      expect(cb.onComplete.mock.calls[0][0]).toContain('No API key is set');
+
+      AIEngine.setLocalOnly(true);
+      await AIEngine.generateStreamingResponse('Q', 'coding', mockProfile, null, 'test-key-123', cb);
+      expect(cb.onComplete.mock.calls[1][0]).toContain('Local-only mode is on');
+    });
+  });
+
+  describe('network rules', () => {
+    afterEach(() => {
+      AIEngine.setLocalOnly(false);
+      vi.unstubAllGlobals();
+    });
+
+    const run = async (config: any) => {
+      const cb = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+      await AIEngine.generateStreamingResponse('How do you escape user input?', 'coding', mockProfile, null, config, cb);
+      return cb;
     };
 
-    it('synthesizes technical concept: Binary Tree / BST', () => {
-      const response = callLocalSynthesis('Explain binary tree and bst traversals');
-      expect(response).toContain('Binary Tree & Binary Search Tree');
-      expect(response).toContain('In-Order');
-      expect(response).toContain('O(log N)');
+    it.each(['openai', 'claude', 'perplexity', 'gemini'])('reports a %s API failure instead of a canned answer', async (provider) => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('bad key', { status: 401 })));
+      const cb = await run({ provider, apiKey: 'test-key-123', model: 'm' });
+      expect(cb.onError).toHaveBeenCalledWith(expect.stringContaining('401'));
+      expect(cb.onToken).not.toHaveBeenCalled();
+      expect(cb.onComplete).not.toHaveBeenCalled();
     });
 
-    it('synthesizes technical concept: Linked List Cycle Detection', () => {
-      const response = callLocalSynthesis('how does cycle detection work in a linked list?');
-      expect(response).toContain('Linked List');
-      expect(response).toContain("Floyd's Tortoise & Hare");
-      expect(response).toContain('`O(1)` space complexity');
+    it.each(['openai', 'claude', 'perplexity', 'gemini', 'custom_openai'])('local-only sends nothing to %s', async (provider) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      AIEngine.setLocalOnly(true);
+      const config: any = { provider, apiKey: 'test-key-123', model: 'm', baseUrl: 'https://localhost.example.com/v1' };
+      const cb = await run(config);
+      await AIEngine.transcribeAudio(new Blob(['x']), config);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(cb.onComplete).toHaveBeenCalledWith(expect.stringContaining('no AI model was used'));
     });
 
-    it('synthesizes technical concept: Hash Map Internals', () => {
-      const response = callLocalSynthesis('Explain hash map collision resolution strategies');
-      expect(response).toContain('Hash Map & Hash Table Internals');
-      expect(response).toContain('Chaining');
-      expect(response).toContain('Open Addressing');
+    it('local-only still allows a model on localhost', async () => {
+      const fetchMock = vi.fn(async (_url: string) => new Response('data: {"choices":[{"delta":{"content":"hi"}}]}\n\n'));
+      vi.stubGlobal('fetch', fetchMock);
+      AIEngine.setLocalOnly(true);
+      const cb = await run({ provider: 'custom_openai', apiKey: 'ollama-key', model: 'm', baseUrl: 'http://localhost:11434/v1' });
+      expect(fetchMock.mock.calls[0][0]).toContain('http://localhost:11434');
+      expect(cb.onComplete).toHaveBeenCalledWith('hi');
     });
 
-    it('synthesizes technical concept: Apache Spark Shuffle Spill', () => {
-      const response = callLocalSynthesis('How do you troubleshoot shuffle spill in Spark?');
-      expect(response).toContain('Apache Spark & Databricks — Core Architecture');
-      expect(response).toContain('Shuffle Spill');
-      expect(response).toContain('Data Skew');
+    it("never sends another provider's key to Google for transcription", async () => {
+      const fetchMock = vi.fn(async (_url: string) => new Response('', { status: 500 }));
+      vi.stubGlobal('fetch', fetchMock);
+      await AIEngine.transcribeAudio(new Blob(['x']), { provider: 'openai', apiKey: 'sk-test-123', model: 'm' });
+      expect(fetchMock.mock.calls.every(([url]) => !url.includes('googleapis'))).toBe(true);
+    });
+  });
+
+  describe('streaming', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const sse = (...events: object[]) => new Response(events.map((e) => `data: ${JSON.stringify(e)}`).join('\n\n'));
+    const snippet: any = { id: '1', dataUrl: 'data:image/jpeg;base64,QUJD', timestamp: '' };
+    const run = async (config: any, response: () => Response | Promise<Response>, image: any = null) => {
+      const fetchMock = vi.fn(async (_url: string, _init: any) => response());
+      vi.stubGlobal('fetch', fetchMock);
+      const cb = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+      await AIEngine.generateStreamingResponse('Q', 'coding', mockProfile, image, { apiKey: 'test-key-123', ...config }, cb, 'earlier talk', {
+        company: 'Acme', role: 'Dev', jobDescription: 'JD', sessionType: 'Interview', customInstructions: 'Focus'
+      });
+      return { cb, url: fetchMock.mock.calls[0][0], init: fetchMock.mock.calls[0][1], body: JSON.parse(fetchMock.mock.calls[0][1].body), calls: fetchMock.mock.calls };
+    };
+    const openAIChunk = (content: string) => ({ choices: [{ delta: { content } }] });
+
+    it.each([
+      ['openai', undefined, 'https://api.openai.com/v1/chat/completions'],
+      ['perplexity', undefined, 'https://api.perplexity.ai/chat/completions'],
+      ['custom_openai', 'https://api.deepseek.com', 'https://api.deepseek.com/v1/chat/completions']
+    ])('%s: sends to the right address and joins the tokens', async (provider, baseUrl, expected) => {
+      const { cb, url, init, body } = await run({ provider, baseUrl, model: 'm' }, () => sse(openAIChunk('Hel'), openAIChunk('lo')), snippet);
+      expect(url).toBe(expected);
+      expect(init.headers.Authorization).toBe('Bearer test-key-123');
+      expect(body.temperature).toBeGreaterThan(0);
+      expect(body.messages[0].content).toContain('Acme');
+      expect(JSON.stringify(body.messages[1])).toContain('earlier talk');
+      expect(JSON.stringify(body).includes('QUJD')).toBe(provider !== 'perplexity');
+      expect(cb.onComplete).toHaveBeenCalledWith('Hello');
     });
 
-    it('synthesizes technical concept: Kafka Consumer Groups', () => {
-      const response = callLocalSynthesis('How do kafka consumer groups and partition assignment work?');
-      expect(response).toContain('Apache Kafka & Distributed Streaming Architecture');
-      expect(response).toContain('Topic & Partition Design');
-      expect(response).toContain('Consumer Lag');
+    it('omits temperature for OpenAI reasoning models', async () => {
+      const { body } = await run({ provider: 'openai', model: 'o3-mini' }, () => sse(openAIChunk('x')));
+      expect(body).not.toHaveProperty('temperature');
     });
 
-    it('synthesizes technical concept: SQL Indexing & ACID', () => {
-      const response = callLocalSynthesis('Explain B-Tree indexing and ACID properties in SQL databases');
-      expect(response).toContain('Database Design, SQL Performance & Storage Engines');
-      expect(response).toContain('ACID Guarantees');
-      expect(response).toContain('B+ Trees');
+    it('claude: sends the image and reads text deltas', async () => {
+      const { cb, init, body } = await run(
+        { provider: 'claude', model: 'm' },
+        () => sse({ type: 'message_start' }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Hi' } }),
+        snippet
+      );
+      expect(init.headers['x-api-key']).toBe('test-key-123');
+      expect(body.messages[0].content[0].source).toEqual({ type: 'base64', media_type: 'image/jpeg', data: 'QUJD' });
+      expect(cb.onComplete).toHaveBeenCalledWith('Hi');
     });
 
-    it('synthesizes technical concept: CAP Theorem', () => {
-      const response = callLocalSynthesis('Compare CAP theorem and eventual consistency');
-      expect(response).toContain('CAP Theorem — Distributed Systems Trade-off');
-      expect(response).toContain('Consistency');
-      expect(response).toContain('Partition Tolerance');
+    const geminiChunk = (text: string, thought = false) => ({ candidates: [{ content: { parts: [{ text, thought }] } }] });
+
+    it('gemini: keeps the key out of the URL and hides thinking', async () => {
+      const { cb, calls, init } = await run({ provider: 'gemini', model: 'gemini-3.5-flash' }, () => sse(geminiChunk('hmm', true), geminiChunk('Answer')));
+      expect(calls.every(([url]) => !url.includes('test-key-123'))).toBe(true);
+      expect(init.headers['x-goog-api-key']).toBe('test-key-123');
+      expect(cb.onComplete).toHaveBeenCalledWith('Answer');
     });
 
-    it('does NOT trigger elevator pitch when technical question contains "what do you do"', () => {
-      const response = callLocalSynthesis('What do you do if a database query is slow?');
-      // Must NOT be the elevator pitch!
-      expect(response).not.toContain('The 60-Second Elevator Pitch');
-      expect(response).not.toContain("Hi, thanks for having me! I'm");
+    it('gemini: moves to another model when the first fails', async () => {
+      let n = 0;
+      const { cb, calls } = await run({ provider: 'gemini', model: 'gemini-3.5-flash' }, () =>
+        n++ === 0 ? new Response('', { status: 503 }) : sse(geminiChunk('ok'))
+      );
+      expect(calls[1][0]).not.toBe(calls[0][0]);
+      expect(cb.onComplete).toHaveBeenCalledWith('ok');
     });
 
-    it('does NOT trigger elevator pitch when technical question contains "your experience"', () => {
-      const response = callLocalSynthesis('In your experience with Spark, how do you handle data skew?');
-      expect(response).not.toContain('The 60-Second Elevator Pitch');
-      expect(response).toContain('Apache Spark');
+    it('gemini: uses the non-streaming endpoint when streams are empty', async () => {
+      vi.stubGlobal('fetch', vi.fn());
+      const fetchMock = vi.fn(async (url: string) =>
+        url.includes('streamGenerateContent') ? new Response('') : Response.json(geminiChunk('plain'))
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const cb = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+      await AIEngine.generateStreamingResponse('Q', 'coding', mockProfile, null, { provider: 'gemini', apiKey: 'test-key-123', model: 'gemini-3.5-flash' }, cb);
+      expect(cb.onComplete).toHaveBeenCalledWith('plain');
     });
 
-    it('returns personalized elevator pitch when explicitly asked to introduce yourself', () => {
-      const response = callLocalSynthesis('Tell me about yourself');
-      expect(response).toContain('The 60-Second Elevator Pitch');
-      expect(response).toContain('Alex Morgan');
-      expect(response).toContain('Senior Data Engineer');
+    it('reports a stream that contains no text', async () => {
+      const { cb } = await run({ provider: 'openai', model: 'm' }, () => sse({}));
+      expect(cb.onError).toHaveBeenCalledWith(expect.stringContaining('No text'));
     });
 
-    it('returns STAR framework for behavioral interview questions', () => {
-      const response = callLocalSynthesis('Tell me about a time you had a technical disagreement with a team member', 'behavioral');
-      expect(response).toContain('STAR Framework');
-      expect(response).toContain('Situation:');
-      expect(response).toContain('Task:');
-      expect(response).toContain('Action:');
-      expect(response).toContain('Result:');
+    it('tells the model only what the profile contains', async () => {
+      const cb = { onToken: vi.fn(), onComplete: vi.fn(), onError: vi.fn() };
+      const fetchMock = vi.fn(async (_url: string, _init: any) => sse(openAIChunk('x')));
+      vi.stubGlobal('fetch', fetchMock);
+      const blank = { name: '', targetRole: '', yearsExp: '', primaryLanguages: [], frameworks: [], keyProjects: '', customGuidelines: '' };
+      await AIEngine.generateStreamingResponse('Q', 'coding', blank, null, { provider: 'openai', apiKey: 'test-key-123', model: 'm' }, cb);
+      const system = JSON.parse(fetchMock.mock.calls[0][1].body).messages[0].content;
+      expect(system).toContain('(No profile provided)');
+      expect(system).not.toMatch(/Snowflake|5\+ years/);
+    });
+
+    it('transcribes with Gemini, and with Whisper for OpenAI', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+        url.includes('googleapis') ? Response.json(geminiChunk(' hello ')) : Response.json({ text: 'whisper text' })
+      ));
+      const audio = new Blob(['x'], { type: 'audio/webm' });
+      expect(await AIEngine.transcribeAudio(audio, { provider: 'gemini', apiKey: 'test-key-123', model: 'm' })).toBe('hello');
+      expect(await AIEngine.transcribeAudio(audio, { provider: 'openai', apiKey: 'test-key-123', model: 'm' })).toBe('whisper text');
     });
   });
 });

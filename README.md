@@ -1,14 +1,15 @@
 # StealthAI — Visible Meeting, Coding & Technical Companion
 
-A modern, user-consented desktop/web companion for live collaborative meetings, technical interview practice, and coding sessions.
+A modern desktop/web companion for live collaborative meetings, technical interview practice, and coding sessions.
 
 ---
 
 ## 🌟 Key Features
 
-1. **Visible & Consented Architecture (Compliance-by-Design)**
+1. **Capture Status & Local-Only Mode**
    - Clear on-screen session status indicator (`● CAPTURING AUDIO (VISIBLE)`).
-   - Explicit participant consent gate before speech transcription can begin.
+   - The microphone is off at launch. Turning it on, or opening a session, starts captions and (by default) saves an audio recording.
+   - The app does not ask for participants' consent. Getting it, where the law requires it, is up to you.
    - Built-in **Local-Only Mode** ensuring zero external cloud transmission.
 
 2. **Real-Time Speech-to-Text (STT)**
@@ -28,26 +29,30 @@ A modern, user-consented desktop/web companion for live collaborative meetings, 
    - **System Design Mode:** Requirements, API gateways, distributed caching, and failure modes.
    - **Meeting Notes Mode:** Executive summary, architectural decisions, and assigned action items.
    - Token-by-token streaming animation.
-   - Compatible with Google Gemini API key or zero-config local intelligence engine.
+   - Works with Gemini, OpenAI, Claude, Perplexity or any OpenAI-compatible server. Without a key, a few built-in topic templates are shown instead, labelled as such.
 
 5. **Candidate Profile & Context Grounding**
    - Configurable candidate background (tech stack, years of experience, key projects).
    - Injected into prompt context for personalized responses.
 
 6. **Audit & Export**
-   - One-click export of transcripts, metadata, consent audit timestamps, and AI solutions to JSON.
+   - One-click export of transcripts, metadata, and AI solutions to JSON.
 
 ---
 
 ## 🚀 Running the Application
 
+Requires Node.js 22.12+ or 24+ (`.nvmrc` selects 24, so `nvm install` sets it up).
+
 ### 1. Start the Development Server
 ```bash
-cd ~/Desktop/stealthAI
+npm install
 npm run dev
 ```
 
 Open [http://localhost:5173/](http://localhost:5173/) in Google Chrome or Microsoft Edge.
+
+Add your AI provider's API key in **Settings**. The desktop app encrypts it with the operating system's keychain; the browser version keeps it in `localStorage`. Never put a key in a `VITE_*` variable: Vite copies those into the built files.
 
 ### 2. Build for Production (Web)
 ```bash
@@ -79,7 +84,7 @@ The output `.dmg` installer will be located in the `release/` folder. Double-cli
 ```bash
 npm run electron:build:win
 ```
-The output `StealthAI Setup 2.0.0.exe` and portable `.exe` will be located in the `release/` folder.
+The output `StealthAI Setup <version>.exe` and portable `.exe` will be located in the `release/` folder.
 
 #### Build All:
 ```bash

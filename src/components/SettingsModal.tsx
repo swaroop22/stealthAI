@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { X, User, Key, Shield, Check, ExternalLink, Cpu, Eye, EyeOff, Sparkles, Globe, Server, CheckCircle2, AlertTriangle, Disc, Folder, Monitor } from "lucide-react";
-import type { CandidateProfile, ConsentAudit, AIProvider, AIProviderConfig } from "../types";
+import { X, User, Shield, Check, ExternalLink, Cpu, Eye, EyeOff, CheckCircle2, AlertTriangle, Disc, Folder, Monitor } from "lucide-react";
+import type { CandidateProfile, AIProvider, AIProviderConfig } from "../types";
 
 export interface ProviderDef {
   id: AIProvider;
@@ -141,39 +141,40 @@ interface Props {
   profile: CandidateProfile;
   apiKey?: string;
   aiConfig?: AIProviderConfig;
-  consent: ConsentAudit;
+  localOnlyMode: boolean;
   isAutoRecordEnabled?: boolean;
   onToggleAutoRecord?: (enabled: boolean) => void;
   onOpenRecordingsFolder?: () => void;
   onSaveProfile: (profile: CandidateProfile) => void;
   onSaveApiKey?: (key: string) => void;
   onSaveAIConfig?: (config: AIProviderConfig) => void;
-  onSaveConsent: (consent: ConsentAudit) => void;
+  onSaveLocalOnly: (enabled: boolean) => void;
   onClose: () => void;
 }
 
-export const SettingsModal: React.FC<Props> = ({
-  isOpen,
+// The form mounts only while open, so each opening starts from the saved values
+export const SettingsModal: React.FC<Props> = ({ isOpen, ...props }) =>
+  isOpen ? <SettingsForm {...props} /> : null;
+
+const SettingsForm: React.FC<Omit<Props, "isOpen">> = ({
   profile,
   apiKey = "",
   aiConfig,
-  consent,
+  localOnlyMode,
   isAutoRecordEnabled = true,
   onToggleAutoRecord,
   onOpenRecordingsFolder,
   onSaveProfile,
   onSaveApiKey,
   onSaveAIConfig,
-  onSaveConsent,
+  onSaveLocalOnly,
   onClose
 }) => {
-  if (!isOpen) return null;
-
   // Active top tab in settings
   const [activeTab, setActiveTab] = useState<"ai" | "profile" | "privacy">("ai");
 
   const [localProfile, setLocalProfile] = useState<CandidateProfile>(profile);
-  const [localConsent, setLocalConsent] = useState<ConsentAudit>(consent);
+  const [localOnly, setLocalOnly] = useState(localOnlyMode);
   const [localAutoRecord, setLocalAutoRecord] = useState(isAutoRecordEnabled);
   const [preferredPlatform, setPreferredPlatform] = useState<string>(() => {
     return localStorage.getItem("stealthai_preferred_platform") || "prompt";
@@ -240,7 +241,7 @@ export const SettingsModal: React.FC<Props> = ({
     if (onToggleAutoRecord) {
       onToggleAutoRecord(localAutoRecord);
     }
-    onSaveConsent(localConsent);
+    onSaveLocalOnly(localOnly);
 
     if (preferredPlatform === "prompt") {
       localStorage.removeItem("stealthai_preferred_platform");
@@ -677,7 +678,7 @@ export const SettingsModal: React.FC<Props> = ({
             </div>
           )}
 
-          {/* TAB 3: PRIVACY & COMPLIANCE */}
+          {/* TAB 3: PRIVACY */}
           {activeTab === "privacy" && (
             <div className="settings-section">
               <div className="section-title">
@@ -691,8 +692,8 @@ export const SettingsModal: React.FC<Props> = ({
               <label className="checkbox-label" style={{ marginTop: "8px" }}>
                 <input
                   type="checkbox"
-                  checked={localConsent.localOnlyMode}
-                  onChange={(e) => setLocalConsent({ ...localConsent, localOnlyMode: e.target.checked })}
+                  checked={localOnly}
+                  onChange={(e) => setLocalOnly(e.target.checked)}
                 />
                 <span className="checkbox-custom"></span>
                 <span className="label-text">
@@ -725,7 +726,7 @@ export const SettingsModal: React.FC<Props> = ({
                   />
                   <span className="checkbox-custom"></span>
                   <span className="label-text">
-                    Auto-record all sessions to local computer (Enabled by default)
+                    Auto-record sessions to local computer while the microphone is on
                   </span>
                 </label>
 

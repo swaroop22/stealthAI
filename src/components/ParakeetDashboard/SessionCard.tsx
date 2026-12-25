@@ -1,16 +1,5 @@
 import React, { useState } from "react";
-import {
-  MoreVertical,
-  FileText,
-  Briefcase,
-  Play,
-  Trash2,
-  Share2,
-  Clock,
-  Sparkles,
-  Phone,
-  Monitor
-} from "lucide-react";
+import { MoreVertical, FileText, Briefcase, Play, Trash2, Share2, Sparkles, Phone, Monitor } from "lucide-react";
 import type { CallSession } from "../../types";
 
 interface SessionCardProps {

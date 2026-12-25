@@ -2,7 +2,8 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { CodingAssistant } from "../../components/CodingAssistant";
-import type { AIResponse, CandidateProfile, ConsentAudit } from "../../types";
+import { AIEngine } from "../../services/aiEngine";
+import type { AIResponse, CandidateProfile } from "../../types";
 
 describe("<CodingAssistant />", () => {
   const mockProfile: CandidateProfile = {
@@ -14,13 +15,6 @@ describe("<CodingAssistant />", () => {
     keyProjects: "Distributed pipelines",
     customGuidelines: "",
     resumeParsedAt: new Date().toISOString()
-  };
-
-  const mockConsent: ConsentAudit = {
-    granted: true,
-    timestamp: new Date().toISOString(),
-    participantNoticeAcknowledged: true,
-    localOnlyMode: false
   };
 
   const sampleResponse: AIResponse = {
@@ -41,7 +35,7 @@ describe("<CodingAssistant />", () => {
     activeResponse: sampleResponse,
     responseHistory: [sampleResponse],
     activeSnippet: null,
-    consent: mockConsent,
+    localOnlyMode: false,
     profile: mockProfile,
     apiKey: "dummy-key",
     aiConfig: { provider: "gemini" as const, apiKey: "dummy-key", model: "gemini-3.8-flash" },
@@ -70,6 +64,18 @@ describe("<CodingAssistant />", () => {
     expect(screen.getByText("Answer")).toBeInTheDocument();
     expect(screen.getByText("Screenshot")).toBeInTheDocument();
     expect(screen.getByText("Chat")).toBeInTheDocument();
+  });
+
+  it("shows when local-only mode is blocking AI answers, and can turn it off", () => {
+    const onTurnOffLocalOnly = vi.fn();
+    const { rerender } = render(<CodingAssistant {...defaultProps} onTurnOffLocalOnly={onTurnOffLocalOnly} />);
+    expect(screen.queryByText(/Local-only mode is on/)).not.toBeInTheDocument();
+
+    AIEngine.setLocalOnly(true);
+    rerender(<CodingAssistant {...defaultProps} localOnlyMode onTurnOffLocalOnly={onTurnOffLocalOnly} />);
+    AIEngine.setLocalOnly(false);
+    fireEvent.click(screen.getByText("Turn off and use AI"));
+    expect(onTurnOffLocalOnly).toHaveBeenCalledTimes(1);
   });
 
   it("triggers onTriggerAnswer when clicking Answer pill", () => {

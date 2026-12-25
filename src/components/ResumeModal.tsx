@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { X, Upload, FileText, CheckCircle2, Sparkles, Code2, Layers, Award, Trash2, ArrowRight } from "lucide-react";
 import type { CandidateProfile } from "../types";
 import { ResumeParser } from "../services/resumeParser";
+import { EMPTY_PROFILE } from "../hooks/useProfile";
 import { SessionService } from "../services/sessionService";
 
 interface Props {
@@ -13,16 +14,17 @@ interface Props {
   onTriggerTestQuestion?: (question: string) => void;
 }
 
-export const ResumeModal: React.FC<Props> = ({
-  isOpen,
+// The form mounts only while open, so each opening starts from the saved profile
+export const ResumeModal: React.FC<Props> = ({ isOpen, ...props }) =>
+  isOpen ? <ResumeForm {...props} /> : null;
+
+const ResumeForm: React.FC<Omit<Props, "isOpen">> = ({
   profile,
   onSaveProfile,
   onClose,
   showToast,
   onTriggerTestQuestion
 }) => {
-  if (!isOpen) return null;
-
   const [activeTab, setActiveTab] = useState<"upload" | "paste">("upload");
   const [pasteText, setPasteText] = useState(profile.resumeText || "");
   const [parsing, setParsing] = useState(false);
@@ -81,15 +83,7 @@ export const ResumeModal: React.FC<Props> = ({
   };
 
   const handleClearResume = () => {
-    const cleared: CandidateProfile = {
-      name: "Candidate",
-      targetRole: "Senior Software Engineer",
-      yearsExp: "5+ years",
-      primaryLanguages: ["TypeScript", "Python", "Java"],
-      frameworks: ["React", "Node.js", "Docker", "PostgreSQL"],
-      keyProjects: "Distributed web applications and cloud microservices",
-      customGuidelines: "Be concise. Prioritize trade-offs and real-world system resilience."
-    };
+    const cleared: CandidateProfile = { ...EMPTY_PROFILE };
     setPreviewProfile(cleared);
     setPasteText("");
     onSaveProfile(cleared);

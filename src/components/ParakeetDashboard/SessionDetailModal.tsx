@@ -14,6 +14,7 @@ import {
   Search
 } from "lucide-react";
 import type { CallSession } from "../../types";
+import { SessionRecordings } from "../SessionRecordings";
 
 interface SessionDetailModalProps {
   session: CallSession | null;
@@ -127,28 +128,26 @@ export const SessionDetailModal: React.FC<SessionDetailModalProps> = ({
         <div className="detail-modal-body">
           {activeTab === "transcript" && (
             <div className="tab-pane-transcript">
-              <div className="transcript-toolbar">
-                <div className="transcript-search-box">
-                  <Search size={14} className="text-muted" />
-                  <input
-                    type="text"
-                    placeholder="Search dialogue words..."
-                    value={searchFilter}
-                    onChange={(e) => setSearchFilter(e.target.value)}
-                  />
-                </div>
-                {session.transcript.length > 0 && (
+              {session.transcript.length > 0 && (
+                <div className="transcript-toolbar">
+                  <div className="transcript-search-box">
+                    <Search size={14} className="text-muted" />
+                    <input
+                      type="text"
+                      placeholder="Search dialogue words..."
+                      value={searchFilter}
+                      onChange={(e) => setSearchFilter(e.target.value)}
+                    />
+                  </div>
                   <button className="btn-copy-transcript" onClick={handleCopyTranscript}>
                     {hasCopied ? <Check size={14} /> : <Copy size={14} />}
                     <span>{hasCopied ? "Copied" : "Copy Transcript"}</span>
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {session.transcript.length === 0 ? (
-                <div className="empty-state-notice">
-                  <p>No audio transcribed for this session yet.</p>
-                </div>
+                <SessionRecordings session={session} />
               ) : (
                 <div className="transcript-turns-list">
                   {filteredTranscript.map((turn) => (

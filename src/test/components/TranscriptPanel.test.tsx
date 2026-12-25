@@ -25,7 +25,6 @@ describe("<TranscriptPanel />", () => {
     interimText: "",
     isCapturing: true,
     activeSpeaker: "Interviewer" as const,
-    consentGranted: true,
     autoAnswer: true,
     onToggleAutoAnswer: vi.fn(),
     onToggleCapture: vi.fn(),

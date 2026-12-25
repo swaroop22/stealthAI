@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Brain, Code, UserCheck, Layout, FileText, Copy, Check, Square, Sparkles, Send, Loader2, History, ChevronRight } from "lucide-react";
+import { Brain, Code, UserCheck, Layout, FileText, Copy, Check, Square, Sparkles, Send, Loader2, History } from "lucide-react";
 import type { AssistantMode, CandidateProfile, AIResponse } from "../types";
 
 interface Props {

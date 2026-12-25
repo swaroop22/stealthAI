@@ -8,7 +8,6 @@ interface Props {
   interimText: string;
   isCapturing: boolean;
   activeSpeaker: SpeakerType;
-  consentGranted: boolean;
   autoAnswer: boolean;
   onToggleAutoAnswer: () => void;
   onToggleCapture: () => void;
@@ -25,7 +24,6 @@ export const TranscriptPanel: React.FC<Props> = ({
   interimText,
   isCapturing,
   activeSpeaker,
-  consentGranted,
   autoAnswer,
   onToggleAutoAnswer,
   onToggleCapture,
@@ -41,7 +39,9 @@ export const TranscriptPanel: React.FC<Props> = ({
   const listEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Scroll only the list: scrollIntoView would also move the whole page on every caption
+    const list = listEndRef.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [transcript, interimText]);
 
   const filteredTranscript = transcript.filter((item) => {

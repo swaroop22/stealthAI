@@ -132,4 +132,51 @@ describe("AudioRecordingService", () => {
 
     delete (window as any).electronAPI;
   });
+
+  it("writes the final chunk before finishing the file, and honours a stop issued during start", async () => {
+    const events: string[] = [];
+    const track = { stop: vi.fn() };
+    (window as any).electronAPI = {
+      startSessionRecording: async () => ({ filePath: "/tmp/r.webm" }),
+      appendRecordingChunk: () => events.push("chunk"),
+      finishSessionRecording: async () => {
+        events.push("finish");
+        return { filePath: "/tmp/r.webm" };
+      }
+    };
+    const original = navigator.mediaDevices;
+    Object.defineProperty(navigator, "mediaDevices", {
+      value: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+      configurable: true,
+      writable: true
+    });
+    // Like a real recorder: the last chunk and "stop" arrive after stop() returns
+    (window as any).MediaRecorder = class {
+      static isTypeSupported = () => true;
+      state = "inactive";
+      ondataavailable: any = null;
+      onstop: any = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        setTimeout(() => {
+          this.ondataavailable({ data: new Blob(["tail"]) });
+          this.onstop();
+        }, 5);
+      }
+    };
+
+    const starting = AudioRecordingService.startRecording();
+    const stopping = AudioRecordingService.stopRecording();
+    await Promise.all([starting, stopping]);
+
+    expect(events).toEqual(["chunk", "finish"]);
+    expect(track.stop).toHaveBeenCalled();
+    expect(AudioRecordingService.getIsRecording()).toBe(false);
+
+    delete (window as any).electronAPI;
+    Object.defineProperty(navigator, "mediaDevices", { value: original, configurable: true, writable: true });
+  });
 });

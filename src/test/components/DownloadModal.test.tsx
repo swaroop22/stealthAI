@@ -1,151 +1,104 @@
-import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { DownloadModal } from "../../components/DownloadModal";
 import { DownloadView } from "../../components/DownloadView";
+import { toInstaller } from "../../components/download/useRelease";
 
-describe("<DownloadModal /> and <DownloadView />", () => {
+const HASH = "a".repeat(64);
+const asset = (name: string) => ({
+  name,
+  size: 150 * 1024 * 1024,
+  digest: `sha256:${HASH}`,
+  browser_download_url: `https://github.com/swaroop22/stealthAI/releases/download/v9.1.0/${name}`
+});
+const RELEASE = {
+  tag_name: "v9.1.0",
+  assets: ["StealthAI-9.1.0-arm64.dmg", "StealthAI-9.1.0.dmg", "StealthAI.Setup.9.1.0.exe", "StealthAI.9.1.0.exe", "latest-mac.yml"].map(asset)
+};
+
+describe("Download UI", () => {
   const showToast = vi.fn();
   const onClose = vi.fn();
+  const respond = (response: () => Response) => vi.stubGlobal("fetch", vi.fn(async () => response()));
+  const openModal = () => render(<DownloadModal isOpen onClose={onClose} showToast={showToast} />);
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.assign(navigator, {
-      clipboard: {
-        writeText: vi.fn().mockImplementation(() => Promise.resolve())
-      }
-    });
+    respond(() => Response.json(RELEASE));
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
   });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it("does not render modal when isOpen is false", () => {
-    render(
-      <DownloadModal
-        isOpen={false}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
+  it("renders nothing and fetches nothing while closed", () => {
+    render(<DownloadModal isOpen={false} onClose={onClose} showToast={showToast} />);
     expect(screen.queryByText(/Download StealthAI Desktop/i)).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("renders modal header, version, and download cards when isOpen is true", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
+  it("links to the published files for each OS", async () => {
+    openModal();
+    expect(await screen.findByText("v9.1.0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /macOS/ }));
+    const links = screen.getAllByRole("link", { name: /Download DMG Installer/ });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([RELEASE.assets[0], RELEASE.assets[1]].map((a) => a.browser_download_url));
 
-    expect(screen.getByText(/Download StealthAI Desktop/i)).toBeInTheDocument();
-    expect(screen.getByText(/v5.0.0 Pro Stable/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Apple Silicon/i)[0]).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Windows/ }));
+    expect(screen.getByText("Windows Setup Installer")).toBeInTheDocument();
+    expect(screen.getByText("Windows Portable Binary")).toBeInTheDocument();
   });
 
-  it("switches OS platform between macOS and Windows", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
-    const winBtn = screen.getByRole("button", { name: /Windows/i });
-    fireEvent.click(winBtn);
-
-    expect(screen.getByText(/Windows Setup Installer/i)).toBeInTheDocument();
-    expect(screen.getByText(/StealthAI Setup 5.0.0.exe/i)).toBeInTheDocument();
-    expect(screen.getByText(/Windows Portable Binary/i)).toBeInTheDocument();
-
-    const macBtn = screen.getByRole("button", { name: /macOS/i });
-    fireEvent.click(macBtn);
-
-    expect(screen.getAllByText(/Apple Silicon/i)[0]).toBeInTheDocument();
-    expect(screen.getByText(/StealthAI-5.0.0-arm64.dmg/i)).toBeInTheDocument();
+  it("says so when nothing is published, and shows how to build", async () => {
+    respond(() => new Response("", { status: 404 }));
+    openModal();
+    fireEvent.click(screen.getByRole("button", { name: /Windows/ }));
+    expect(await screen.findByText(/No Windows installer has been published yet/)).toBeInTheDocument();
+    expect(screen.getByText("npm run electron:build:win")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Integrity/ }));
+    expect(screen.getByText(/No checksums are available/)).toBeInTheDocument();
   });
 
-  it("navigates across tabs: Installation Guide, Comparison, Checksums", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
-    // Switch to Installation Guide
-    const instructionsTab = screen.getByRole("button", { name: /Installation Guide/i });
-    fireEvent.click(instructionsTab);
-    expect(screen.getByText(/macOS Installation & Stealth Setup Guide/i)).toBeInTheDocument();
-    expect(screen.getByText(/xattr -cr \/Applications\/StealthAI.app/i)).toBeInTheDocument();
-
-    // Switch to Desktop vs Web Comparison
-    const comparisonTab = screen.getByRole("button", { name: /Desktop vs Web/i });
-    fireEvent.click(comparisonTab);
-    expect(screen.getByText(/Screen Share Invisibility/i)).toBeInTheDocument();
-    expect(screen.getByText(/100% Invisible via/i)).toBeInTheDocument();
-
-    // Switch to Checksums
-    const checksumsTab = screen.getByRole("button", { name: /Integrity & SHA-256/i });
-    fireEvent.click(checksumsTab);
-    expect(screen.getByText(/Cryptographic SHA-256 Checksums/i)).toBeInTheDocument();
+  it("reports when GitHub cannot be reached", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    openModal();
+    expect(await screen.findByText(/Could not reach GitHub/)).toBeInTheDocument();
   });
 
-  it("triggers download and shows toast", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
-    const downloadBtn = screen.getAllByRole("button", { name: /Download DMG Installer/i })[0];
-    fireEvent.click(downloadBtn);
-
-    expect(showToast).toHaveBeenCalledWith(
-      expect.stringContaining("Starting download: StealthAI-5.0.0-arm64.dmg"),
-      "info"
-    );
+  it("shows GitHub's checksums and copies them", async () => {
+    openModal();
+    await screen.findByText("v9.1.0");
+    fireEvent.click(screen.getByRole("button", { name: /Integrity/ }));
+    expect(screen.getAllByText(HASH)).toHaveLength(4);
+    fireEvent.click(screen.getAllByRole("button", { name: /Copy SHA-256/ })[0]);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining("Copied"), "success"));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(HASH);
   });
 
-  it("copies filename or command to clipboard and shows feedback", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
-    const copyFilenameBtn = screen.getAllByTitle("Copy installer file name")[0];
-    fireEvent.click(copyFilenameBtn);
-
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith("StealthAI-5.0.0-arm64.dmg");
-    expect(showToast).toHaveBeenCalledWith(expect.stringContaining("Copied Filename"), "success");
+  it("shows the guide and comparison tabs", () => {
+    openModal();
+    fireEvent.click(screen.getByRole("button", { name: /Windows/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Installation Guide/ }));
+    expect(screen.getByText("Ctrl+Shift+H")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Desktop vs Web/ }));
+    expect(screen.getByText("Local Audio Recording")).toBeInTheDocument();
   });
 
-  it("calls onClose when close button is clicked", () => {
-    render(
-      <DownloadModal
-        isOpen={true}
-        onClose={onClose}
-        showToast={showToast}
-      />
-    );
-
-    const closeBtn = screen.getByLabelText("Close download modal");
-    fireEvent.click(closeBtn);
-
+  it("closes", () => {
+    openModal();
+    fireEvent.click(screen.getByLabelText("Close download modal"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("renders <DownloadView /> standalone with hero banner and downloads", () => {
-    render(<DownloadView showToast={showToast} />);
+  it("renders the full page version", async () => {
+    const onSwitchToHUD = vi.fn();
+    render(<DownloadView showToast={showToast} onSwitchToHUD={onSwitchToHUD} />);
+    expect(await screen.findByText(/v9.1.0/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Launch In-Browser HUD"));
+    expect(onSwitchToHUD).toHaveBeenCalled();
+  });
 
-    expect(screen.getByText(/Download StealthAI for/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Apple Silicon/i)[0]).toBeInTheDocument();
+  it("ignores files that are not installers, and malformed checksums", () => {
+    expect(toInstaller(asset("latest.yml"))).toBeNull();
+    expect(toInstaller(asset("StealthAI-9.1.0.dmg.blockmap"))).toBeNull();
+    expect(toInstaller({ ...asset("StealthAI-9.1.0-arm64-mac.zip"), digest: null })).toMatchObject({ os: "mac", arch: "ARM64", sha256: undefined });
   });
 });

@@ -18,6 +18,8 @@
 @end
 
 static StealthSpeechEngine *globalEngine = nil;
+// Set by --on-device-only: never let Apple's servers handle the audio
+static BOOL onDeviceOnly = NO;
 
 @implementation StealthSpeechEngine
 
@@ -49,6 +51,11 @@ static StealthSpeechEngine *globalEngine = nil;
 
 - (void)start {
     if (self.isRunning) return;
+
+    if (onDeviceOnly && !self.recognizer.supportsOnDeviceRecognition) {
+        [self emitJSON:@{@"type": @"unsupported", @"message": @"Local-only mode is on, but this Mac does not support on-device speech recognition."}];
+        exit(0);
+    }
 
     [self emitJSON:@{@"type": @"status", @"message": @"starting"}];
     self.isRunning = YES;
@@ -209,7 +216,7 @@ static StealthSpeechEngine *globalEngine = nil;
 
     // Prefer 100% on-device offline recognition when supported (no server throttling / no timeouts)
     if (@available(macOS 10.15, *)) {
-        if (self.recognizer.supportsOnDeviceRecognition) {
+        if (onDeviceOnly || self.recognizer.supportsOnDeviceRecognition) {
             newRequest.requiresOnDeviceRecognition = YES;
         } else {
             newRequest.requiresOnDeviceRecognition = NO;
@@ -410,6 +417,10 @@ int main(int argc, const char * argv[]) {
         signal(SIGINT, sigHandler);
         signal(SIGPIPE, SIG_IGN);
         NSSetUncaughtExceptionHandler(&uncaughtExceptionHandler);
+
+        for (int i = 1; i < argc; i++) {
+            if (strcmp(argv[i], "--on-device-only") == 0) onDeviceOnly = YES;
+        }
 
         globalEngine = [[StealthSpeechEngine alloc] init];
         [globalEngine start];

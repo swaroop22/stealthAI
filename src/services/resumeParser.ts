@@ -9,6 +9,23 @@ try {
   console.warn("Could not set pdfjs workerSrc:", e);
 }
 
+// Names that are also ordinary English words, so they only count when capitalized as written
+const CASE_SENSITIVE = new Set(["Swift", "Rust", "Ruby", "Scala", "Shell", "Express", "Spark", "REST", "React", "Flask", "Lambda"]);
+
+// "Go", "R" and "C" need more: they must sit in a list ("Python, Go, C") or follow a word like "in"
+const LIST_ONLY = new Set(["Go", "R", "C"]);
+
+function mentions(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  if (LIST_ONLY.has(term)) {
+    const listed = `(?:^|[,;:|•(/]|\\b(?:in|using|with|and|to)) *${escaped}(?= *(?:[,;|•)/]|\\.?(?:\\s*$|\\s+[A-Z])))`;
+    const beforeComma = `(?:^|\\s)${escaped}(?= *[,;|])`;
+    return new RegExp(`${listed}|${beforeComma}`, "m").test(text);
+  }
+  // \b fails next to symbols, so "C++" and "C#" need explicit boundaries
+  return new RegExp(`(?<![\\w+#])${escaped}(?![\\w+#])`, CASE_SENSITIVE.has(term) ? "" : "i").test(text);
+}
+
 export class ResumeParser {
   private static KNOWN_LANGUAGES = [
     "JavaScript", "TypeScript", "Python", "Java", "Go", "Golang", "C++", "C#",
@@ -126,7 +143,7 @@ export class ResumeParser {
     }
 
     // Role Extraction
-    let targetRole = "Senior Software Engineer";
+    let targetRole = "";
     const roleRegex = /(Staff Software Engineer|Principal Engineer|Senior Software Engineer|Software Engineer|Full Stack Developer|Frontend Engineer|Backend Engineer|Systems Engineer|Data Engineer|DevOps Engineer|Cloud Architect|Engineering Manager|Tech Lead|Solutions Architect)/i;
     const roleMatch = rawText.match(roleRegex);
     if (roleMatch) {
@@ -134,26 +151,15 @@ export class ResumeParser {
     }
 
     // Languages Extraction
-    const foundLanguages: string[] = [];
-    const textLower = rawText.toLowerCase();
-    for (const lang of this.KNOWN_LANGUAGES) {
-      const regex = new RegExp(`\\b${lang.toLowerCase().replace("+", "\\+")}\\b`, "i");
-      if (regex.test(textLower)) {
-        foundLanguages.push(lang === "Golang" ? "Go" : lang);
-      }
-    }
+    const foundLanguages = this.KNOWN_LANGUAGES.filter((lang) => mentions(rawText, lang)).map((lang) =>
+      lang === "Golang" ? "Go" : lang
+    );
 
     // Frameworks & Tools Extraction
-    const foundFrameworks: string[] = [];
-    for (const fw of this.KNOWN_FRAMEWORKS) {
-      const regex = new RegExp(`\\b${fw.toLowerCase()}\\b`, "i");
-      if (regex.test(textLower)) {
-        foundFrameworks.push(fw);
-      }
-    }
+    const foundFrameworks = this.KNOWN_FRAMEWORKS.filter((fw) => mentions(rawText, fw));
 
     // Years of Experience Calculation
-    let yearsExp = "5+ years";
+    let yearsExp = "";
     const yoeExplicit = rawText.match(/(\d{1,2})\+?\s*(?:years|yrs)\s*(?:of)?\s*(?:experience|exp)/i);
     if (yoeExplicit) {
       yearsExp = `${yoeExplicit[1]}+ years`;
@@ -193,16 +199,15 @@ export class ResumeParser {
       }
     }
 
-    const keyProjects = keyMetrics.length > 0
-      ? keyMetrics.slice(0, 3).join("; ")
-      : "Designed microservices and distributed data pipelines handling high-throughput production traffic.";
+    // Left empty when the resume has none: made-up defaults would be presented as the candidate's own
+    const keyProjects = keyMetrics.slice(0, 3).join("; ");
 
     return {
       name,
       targetRole,
       yearsExp,
-      primaryLanguages: foundLanguages.length > 0 ? Array.from(new Set(foundLanguages)) : ["TypeScript", "Python", "Java"],
-      frameworks: foundFrameworks.length > 0 ? Array.from(new Set(foundFrameworks)).slice(0, 10) : ["React", "Node.js", "Docker", "PostgreSQL", "Redis"],
+      primaryLanguages: Array.from(new Set(foundLanguages)),
+      frameworks: foundFrameworks.slice(0, 10),
       keyProjects,
       customGuidelines: "Personalize all STAR interview responses with quantified metrics and achievements from my actual resume.",
       resumeText: rawText,

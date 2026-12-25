@@ -21,7 +21,8 @@ import {
   Zap,
   Disc
 } from "lucide-react";
-import type { AIResponse, CandidateProfile, ConsentAudit, ScreenSnippet, SpeakerType, TranscriptItem, AIProviderConfig, CallSession } from "../types";
+import { AIEngine } from "../services/aiEngine";
+import type { AIResponse, CandidateProfile, ScreenSnippet, SpeakerType, TranscriptItem, AIProviderConfig, CallSession } from "../types";
 
 interface Props {
   isCapturing: boolean;
@@ -31,12 +32,13 @@ interface Props {
   activeResponse: AIResponse | null;
   responseHistory: AIResponse[];
   activeSnippet: ScreenSnippet | null;
-  consent: ConsentAudit;
+  localOnlyMode: boolean;
   profile: CandidateProfile;
   apiKey?: string;
   aiConfig?: AIProviderConfig;
   autoAnswer?: boolean;
   onToggleAutoAnswer?: () => void;
+  onTurnOffLocalOnly?: () => void;
   isRecordingAudio?: boolean;
   recordingSeconds?: number;
   onToggleRecording?: () => void;
@@ -67,6 +69,8 @@ export const CodingAssistant: React.FC<Props> = ({
   aiConfig,
   autoAnswer = true,
   onToggleAutoAnswer,
+  localOnlyMode,
+  onTurnOffLocalOnly,
   isRecordingAudio = false,
   recordingSeconds = 0,
   activeSession,
@@ -85,6 +89,8 @@ export const CodingAssistant: React.FC<Props> = ({
   onSwitchToDashboard,
   showToast
 }) => {
+  // A model on this computer still works in local-only mode
+  const isAIBlocked = localOnlyMode && !AIEngine.isRequestAllowed(AIEngine.normalizeConfig(aiConfig));
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
@@ -96,8 +102,8 @@ export const CodingAssistant: React.FC<Props> = ({
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const languages = ["English", "Spanish", "French", "German", "Mandarin", "Hindi", "Japanese"];
 
-  // Meeting session timer (e.g. 5:57)
-  const [sessionSeconds, setSessionSeconds] = useState(357);
+  // Meeting session timer (counts up from 0:00)
+  const [sessionSeconds, setSessionSeconds] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => {
       setSessionSeconds((prev) => prev + 1);
@@ -616,7 +622,7 @@ export const CodingAssistant: React.FC<Props> = ({
                     </div>
                     <div className="chat-message-meta live">
                       <span className="live-dot-green" />
-                      <span>You · 03:57 PM</span>
+                      <span>Live</span>
                     </div>
                   </div>
                 )}
@@ -671,6 +677,12 @@ export const CodingAssistant: React.FC<Props> = ({
 
               {/* Answer Content Body */}
               <div className="codingassist-answer-content-body">
+                {isAIBlocked && (
+                  <div className="codingassist-local-only-notice" role="status">
+                    <span>Local-only mode is on: answers are built-in templates, not AI.</span>
+                    <button onClick={onTurnOffLocalOnly}>Turn off and use AI</button>
+                  </div>
+                )}
                 {activeResponse ? (
                   <>
                     {/* Question Row */}

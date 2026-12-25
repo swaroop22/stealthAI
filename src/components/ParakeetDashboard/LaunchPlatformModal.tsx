@@ -1,18 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  X,
-  Monitor,
-  Globe,
-  ShieldCheck,
-  Sparkles,
-  Download,
-  ArrowRight,
-  ExternalLink,
-  CheckCircle2,
-  Zap,
-  Radio,
-  EyeOff
-} from "lucide-react";
+import { X, Monitor, Globe, ShieldCheck, Sparkles, Download, ArrowRight, CheckCircle2, Zap, Radio, EyeOff } from "lucide-react";
 import type { CallSession } from "../../types";
 
 export type LaunchPlatform = "desktop" | "browser";

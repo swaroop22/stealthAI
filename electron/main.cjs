@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, globalShortcut } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, globalShortcut, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -185,51 +185,67 @@ ipcMain.on('resize-window', (e, { width, height }) => {
   }
 });
 
-function getDiskConfigPath() {
+// The API key is encrypted with the OS keychain; the rest of the config is plain JSON.
+function getConfigPath() {
+  return path.join(app.getPath('userData'), 'stealthai_config.json');
+}
+
+// Older versions also wrote the key unencrypted here
+const legacyConfigPath = path.join(__dirname, '../.stealthai_config.json');
+
+function readJson(filePath) {
   try {
-    return path.join(app.getPath('userData'), 'stealthai_config.json');
-  } catch (e) {
-    return path.join(__dirname, '../.stealthai_config.json');
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Returns false, writing nothing, when the OS cannot encrypt the key. */
+function writePersistentConfig(config) {
+  if (!config || typeof config !== 'object') return false;
+  try {
+    const { apiKey, ...rest } = config;
+    if (apiKey) {
+      if (!safeStorage.isEncryptionAvailable()) return false;
+      // On Linux without a keyring, "encryption" uses a hardcoded password
+      if (safeStorage.getSelectedStorageBackend?.() === 'basic_text') return false;
+      rest.encryptedApiKey = safeStorage.encryptString(apiKey).toString('base64');
+    }
+    fs.writeFileSync(getConfigPath(), JSON.stringify(rest, null, 2), { encoding: 'utf8', mode: 0o600 });
+    return true;
+  } catch (err) {
+    console.error('Could not save config:', err.message);
+    return false;
   }
 }
 
 function readPersistentConfig() {
-  const rootConfigPath = path.join(__dirname, '../.stealthai_config.json');
-  if (fs.existsSync(rootConfigPath)) {
+  const saved = readJson(getConfigPath());
+  if (saved?.encryptedApiKey) {
     try {
-      const data = JSON.parse(fs.readFileSync(rootConfigPath, 'utf8'));
-      if (data && data.apiKey) return data;
-    } catch (e) {}
+      const { encryptedApiKey, ...rest } = saved;
+      return { ...rest, apiKey: safeStorage.decryptString(Buffer.from(encryptedApiKey, 'base64')) };
+    } catch (err) {
+      console.error('Could not decrypt the saved API key:', err.message);
+      return null;
+    }
   }
-  const userPath = getDiskConfigPath();
-  if (fs.existsSync(userPath)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(userPath, 'utf8'));
-      if (data && data.apiKey) return data;
-    } catch (e) {}
+
+  // Migrate a key saved unencrypted by an older version
+  const legacy = readJson(legacyConfigPath);
+  const plain = legacy?.apiKey ? legacy : saved?.apiKey ? saved : null;
+  if (!plain) return saved;
+  // Remove the unencrypted copy only once the encrypted one reads back correctly
+  if (writePersistentConfig(plain) && readPersistentConfig()?.apiKey === plain.apiKey) {
+    fs.rmSync(legacyConfigPath, { force: true });
   }
-  return null;
+  return plain;
 }
 
-function writePersistentConfig(config) {
-  if (!config) return;
-  try {
-    const userPath = getDiskConfigPath();
-    fs.writeFileSync(userPath, JSON.stringify(config, null, 2), 'utf8');
-  } catch (e) {}
-  try {
-    const rootPath = path.join(__dirname, '../.stealthai_config.json');
-    fs.writeFileSync(rootPath, JSON.stringify(config, null, 2), 'utf8');
-  } catch (e) {}
-}
+ipcMain.handle('get-stored-config', () => readPersistentConfig());
 
-ipcMain.handle('get-stored-config', () => {
-  return readPersistentConfig();
-});
-
-ipcMain.on('save-stored-config', (_event, config) => {
-  writePersistentConfig(config);
-});
+ipcMain.handle('save-stored-config', (_event, config) => writePersistentConfig(config));
 
 // SESSION AUDIO RECORDING TO COMPUTER (Documents/StealthAI_Recordings)
 function getRecordingsDirectory() {
@@ -255,11 +271,10 @@ let activeRecordingFileStream = null;
 
 function finalizeActiveRecording() {
   if (activeRecordingFileStream) {
-    try {
-      activeRecordingFileStream.end();
-    } catch (e) {}
+    const stream = activeRecordingFileStream;
     activeRecordingFileStream = null;
     activeRecordingFilePath = null;
+    stream.end();
   }
 }
 
@@ -270,7 +285,16 @@ ipcMain.handle('start-session-recording', (_e, { fileName }) => {
     const cleanDate = new Date().toISOString().replace(/[:.]/g, '-');
     const finalName = fileName || `StealthAI_Session_${cleanDate}.webm`;
     activeRecordingFilePath = path.join(recDir, finalName);
-    activeRecordingFileStream = fs.createWriteStream(activeRecordingFilePath, { flags: 'w' });
+    const stream = fs.createWriteStream(activeRecordingFilePath, { flags: 'w' });
+    // Without a listener, a failed write (e.g. disk full) would crash the app
+    stream.on('error', (err) => {
+      console.error('Recording write failed:', err);
+      if (activeRecordingFileStream === stream) {
+        activeRecordingFileStream = null;
+        activeRecordingFilePath = null;
+      }
+    });
+    activeRecordingFileStream = stream;
     return { success: true, filePath: activeRecordingFilePath, dir: recDir };
   } catch (err) {
     console.error('Error starting session recording:', err);
@@ -291,11 +315,13 @@ ipcMain.on('append-recording-chunk', (_e, chunkBuffer) => {
 ipcMain.handle('finish-session-recording', () => {
   return new Promise((resolve) => {
     if (activeRecordingFileStream) {
+      // Clear the reference first so no chunk can be written after end()
+      const stream = activeRecordingFileStream;
       const savedPath = activeRecordingFilePath;
-      activeRecordingFileStream.end(() => {
-        activeRecordingFileStream = null;
-        activeRecordingFilePath = null;
-        resolve({ success: true, filePath: savedPath });
+      activeRecordingFileStream = null;
+      activeRecordingFilePath = null;
+      stream.end((err) => {
+        resolve(err ? { success: false, error: err.message } : { success: true, filePath: savedPath });
       });
     } else {
       resolve({ success: true, filePath: null });
@@ -337,10 +363,12 @@ const readline = require('readline');
 
 let speechProcess = null;
 let isIntentionalStop = false;
+let speechLocalOnly = false;
 
 function stopSpeechProcess() {
+  // Set even with no live process, so a pending auto-respawn is cancelled too
+  isIntentionalStop = true;
   if (speechProcess) {
-    isIntentionalStop = true;
     try {
       speechProcess.stdin.write('stop\n');
     } catch (e) {}
@@ -382,12 +410,19 @@ function startSpeechProcess() {
   }
 
   try {
-    speechProcess = spawn(binPath, [], {
+    const helperArgs = speechLocalOnly ? ['--on-device-only'] : [];
+    // A plain spawn can pick the helper's Intel half (for example when launched from an Intel Node),
+    // and Apple's audio code crashes there under Rosetta. Ask for the native half explicitly.
+    const isAppleSilicon = process.arch === 'arm64' || app.runningUnderARM64Translation;
+    const [command, args] = isAppleSilicon ? ['/usr/bin/arch', ['-arm64', binPath, ...helperArgs]] : [binPath, helperArgs];
+    const child = spawn(command, args, {
       stdio: ['pipe', 'pipe', 'pipe']
     });
+    speechProcess = child;
 
     speechProcess.on('error', (err) => {
       console.error('Speech process error:', err);
+      if (speechProcess !== child) return;
       speechProcess = null;
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('native-speech-event', { type: 'error', message: err.message });
@@ -413,6 +448,8 @@ function startSpeechProcess() {
     });
 
     speechProcess.on('exit', (code, signal) => {
+      // An old helper exiting must not affect the one that replaced it
+      if (speechProcess !== child) return;
       speechProcess = null;
       if (!isIntentionalStop) {
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -435,7 +472,8 @@ function startSpeechProcess() {
   }
 }
 
-ipcMain.on('start-native-speech', () => {
+ipcMain.on('start-native-speech', (_event, options) => {
+  speechLocalOnly = Boolean(options?.localOnly);
   startSpeechProcess();
 });
 

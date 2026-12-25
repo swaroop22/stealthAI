@@ -1,21 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import {
-  X,
-  Briefcase,
-  Phone,
-  Bot,
-  Sparkles,
-  Video,
-  ChevronDown,
-  Check,
-  AlertCircle,
-  Play,
-  ArrowRight,
-  ArrowLeft,
-  FileText,
-  Upload,
-  Plus
-} from "lucide-react";
+import { X, Briefcase, Phone, Bot, Sparkles, Video, ChevronDown, AlertCircle, Play, ArrowLeft, Upload } from "lucide-react";
 import type { SessionType, AssistantMode, CreateSessionInput } from "../../types";
 import { SessionService, ResumeOption, DocumentOption } from "../../services/sessionService";
 import { ResumeParser } from "../../services/resumeParser";

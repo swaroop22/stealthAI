@@ -1,23 +1,12 @@
 import React, { useState, useMemo } from "react";
-import {
-  Plus,
-  Search,
-  Layers,
-  ChevronDown,
-  Sparkles,
-  ExternalLink,
-  Sliders,
-  Settings,
-  HelpCircle,
-  FileText,
-  Download
-} from "lucide-react";
+import { Plus, Search, Layers, FileText } from "lucide-react";
 import type { CallSession, SessionType, CreateSessionInput } from "../../types";
 import { Sidebar } from "./Sidebar";
 import { SessionCard } from "./SessionCard";
 import { CreateSessionModal } from "./CreateSessionModal";
 import { SessionDetailModal } from "./SessionDetailModal";
 import { DownloadView } from "../DownloadView";
+import { RecordingsView } from "../RecordingsView";
 
 interface CallSessionsDashboardProps {
   sessions: CallSession[];
@@ -29,7 +18,6 @@ interface CallSessionsDashboardProps {
   onSwitchToHUD: () => void;
   onOpenSettings: () => void;
   onOpenResumeModal: () => void;
-  onOpenDownloadModal?: () => void;
   showToast: (text: string, type: "info" | "success" | "error") => void;
 }
 
@@ -43,10 +31,11 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
   onSwitchToHUD,
   onOpenSettings,
   onOpenResumeModal,
-  onOpenDownloadModal,
   showToast
 }) => {
-  const [activeNav, setActiveNav] = useState("callSessions");
+  const [activeNav, setActiveNav] = useState(() =>
+    new URLSearchParams(window.location.search).get("view") === "recordings" ? "recordings" : "callSessions"
+  );
   const [filterType, setFilterType] = useState<"All" | SessionType>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(() => {
@@ -129,42 +118,6 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
             <Layers size={15} />
             <span>Floating HUD Mode</span>
           </button>
-
-          <button
-            className="btn-top-download"
-            onClick={() => {
-              if (onOpenDownloadModal) {
-                onOpenDownloadModal();
-              } else {
-                setActiveNav("download");
-              }
-            }}
-            title="Download StealthAI Native Desktop App for macOS or Windows"
-            id="btn-top-download-app"
-          >
-            <Download size={15} />
-            <span>Download Desktop</span>
-            <span className="btn-download-pill">Mac / Win</span>
-          </button>
-
-          <button
-            className="btn-header-settings"
-            onClick={onOpenSettings}
-            title="Settings & AI Model"
-            id="btn-header-settings"
-          >
-            <Settings size={15} />
-            <span>Settings</span>
-          </button>
-
-          <button
-            className="btn-top-create-session"
-            onClick={() => setIsCreateModalOpen(true)}
-            id="btn-top-create-session"
-          >
-            <span>Create Session</span>
-            <ChevronDown size={15} />
-          </button>
         </div>
       </header>
 
@@ -176,13 +129,14 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
           onCreateSessionClick={() => setIsCreateModalOpen(true)}
           onOpenResumeModal={onOpenResumeModal}
           onOpenSettings={onOpenSettings}
-          onOpenDownloadModal={onOpenDownloadModal}
           sessionsCount={sessions.length}
         />
 
         <main className="parakeet-main-content">
           {activeNav === "download" ? (
             <DownloadView showToast={showToast} onSwitchToHUD={onSwitchToHUD} />
+          ) : activeNav === "recordings" ? (
+            <RecordingsView sessions={sessions} onOpenSession={setSelectedDetailSession} />
           ) : (
             <>
               {/* Dashboard Header */}

@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { SettingsModal } from "../../components/SettingsModal";
-import type { CandidateProfile, ConsentAudit } from "../../types";
+import type { CandidateProfile } from "../../types";
 
 describe("<SettingsModal />", () => {
   const mockProfile: CandidateProfile = {
@@ -16,26 +16,19 @@ describe("<SettingsModal />", () => {
     resumeParsedAt: new Date().toISOString()
   };
 
-  const mockConsent: ConsentAudit = {
-    granted: true,
-    timestamp: new Date().toISOString(),
-    participantNoticeAcknowledged: true,
-    localOnlyMode: false
-  };
-
   const defaultProps = {
     isOpen: true,
     profile: mockProfile,
     apiKey: "AIzaSyTestKey123",
     aiConfig: { provider: "gemini" as const, apiKey: "AIzaSyTestKey123", model: "gemini-3.8-flash" },
-    consent: mockConsent,
+    localOnlyMode: false,
     isAutoRecordEnabled: true,
     onToggleAutoRecord: vi.fn(),
     onOpenRecordingsFolder: vi.fn(),
     onSaveProfile: vi.fn(),
     onSaveApiKey: vi.fn(),
     onSaveAIConfig: vi.fn(),
-    onSaveConsent: vi.fn(),
+    onSaveLocalOnly: vi.fn(),
     onClose: vi.fn()
   };
 

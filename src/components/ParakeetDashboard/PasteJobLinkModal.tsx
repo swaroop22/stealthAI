@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { X, Sparkles, Link as LinkIcon, Check, AlertCircle } from "lucide-react";
+import { X, Sparkles, AlertCircle } from "lucide-react";
+import { fetchJobPost, parseJobText } from "../../services/jobPostService";
 
 interface PasteJobLinkModalProps {
   isOpen: boolean;
@@ -18,76 +19,24 @@ export const PasteJobLinkModal: React.FC<PasteJobLinkModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleImport = () => {
-    if (!inputValue || inputValue.trim().length < 5) {
+  const handleImport = async () => {
+    const text = inputValue.trim();
+    if (text.length < 5) {
       setErrorMsg("Please paste a valid job URL or job post description.");
       return;
     }
 
     setIsProcessing(true);
     setErrorMsg("");
-
-    setTimeout(() => {
-      const text = inputValue.trim();
-
-      // Check if it's a URL
-      let company = "";
-      let role = "";
-      let jobDescription = text;
-
-      if (text.startsWith("http://") || text.startsWith("https://")) {
-        try {
-          const urlObj = new URL(text);
-          const hostname = urlObj.hostname.toLowerCase();
-          const pathSegments = urlObj.pathname.split("/").filter(Boolean);
-
-          if (hostname.includes("linkedin")) {
-            company = "Enterprise Partner";
-            role = "Senior Technical Specialist";
-            jobDescription = `Job imported from LinkedIn: ${text}\nRequirements: Distributed systems, system design, data architecture, microservices, and technical leadership.`;
-          } else if (hostname.includes("greenhouse") || hostname.includes("lever")) {
-            const compGuess = pathSegments[0] || "Hiring Company";
-            company = compGuess.charAt(0).toUpperCase() + compGuess.slice(1);
-            role = "Senior Software & Systems Engineer";
-            jobDescription = `Job requisition imported from ${hostname}.\nResponsibilities: Core platform engineering, high throughput systems, and technical architecture.`;
-          } else {
-            company = hostname.replace("www.", "").split(".")[0];
-            company = company.charAt(0).toUpperCase() + company.slice(1);
-            role = "Senior Engineer";
-            jobDescription = `Imported role details from ${text}. Core engineering requirements, distributed systems design, and performance optimizations.`;
-          }
-        } catch (e) {
-          company = "Tech Company";
-          role = "Senior Engineer";
-        }
-      } else {
-        // Raw text pasted - extract first line or title patterns
-        const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-        const firstLine = lines[0] || "";
-
-        if (firstLine.toLowerCase().includes(" at ")) {
-          const parts = firstLine.split(/ at /i);
-          role = parts[0]?.trim() || "Senior Engineer";
-          company = parts[1]?.trim() || "Company";
-        } else if (firstLine.includes("-")) {
-          const parts = firstLine.split("-");
-          company = parts[0]?.trim() || "Company";
-          role = parts[1]?.trim() || "Senior Engineer";
-        } else {
-          company = "Target Company";
-          role = firstLine.slice(0, 40) || "Senior Technical Engineer";
-        }
-        jobDescription = text;
-      }
-
-      setIsProcessing(false);
-      onImport({
-        company: company || "Target Company",
-        role: role || "Senior Engineer",
-        jobDescription
-      });
+    try {
+      onImport(/^https?:\/\/\S+$/i.test(text) ? await fetchJobPost(text) : parseJobText(text));
+      setInputValue("");
       onClose();
-    }, 400);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not import that job post.");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (
@@ -104,13 +53,13 @@ export const PasteJobLinkModal: React.FC<PasteJobLinkModalProps> = ({
         </div>
 
         <p className="popover-subtitle">
-          Paste a link to any job post (LinkedIn, Greenhouse, Lever, etc.) or paste the job description text below to automatically extract details.
+          Paste a Greenhouse or Lever job link, or the full text of any other job post. Check the details before you save.
         </p>
 
         <div className="popover-input-wrap">
           <textarea
             className="popover-textarea"
-            placeholder="Paste job link (https://...) or raw job posting text..."
+            placeholder="Paste a Greenhouse or Lever link, or the job posting text..."
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             rows={5}

@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { exec, spawn } from 'child_process'
+import { recordingsPlugin } from './server/recordingsPlugin.ts'
 
 function desktopLauncherPlugin() {
   return {
@@ -61,7 +62,7 @@ function desktopLauncherPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react(), desktopLauncherPlugin()],
+  plugins: [react(), desktopLauncherPlugin(), recordingsPlugin()],
   test: {
     globals: true,
     environment: 'jsdom',
@@ -69,7 +70,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      include: ['src/services/**', 'src/utils/**', 'src/components/**'],
+      include: ['src/App.tsx', 'src/hooks/**', 'src/services/**', 'src/utils/**', 'src/components/**'],
       exclude: ['src/test/**', 'src/components/CodingAssitant.tsx'],
     },
   },

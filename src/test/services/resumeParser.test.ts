@@ -86,13 +86,24 @@ Specialized in Python and React.
     expect(profile.pastCompanies).toContain("Stripe");
   });
 
-  it("falls back to safe defaults when parsing minimal or unstructured text", () => {
-    const minimalText = "Resume Header Page 1";
-    const profile = ResumeParser.analyzeResumeText(minimalText);
+  it("leaves facts empty rather than inventing them for unstructured text", () => {
+    const profile = ResumeParser.analyzeResumeText("Resume Header Page 1");
     expect(profile.name).toBe("Candidate");
-    expect(profile.targetRole).toBe("Senior Software Engineer");
-    expect(profile.primaryLanguages.length).toBeGreaterThan(0);
-    expect(profile.frameworks.length).toBeGreaterThan(0);
+    expect(profile.targetRole).toBe("");
+    expect(profile.yearsExp).toBe("");
+    expect(profile.keyProjects).toBe("");
+    expect(profile.primaryLanguages).toEqual([]);
+    expect(profile.frameworks).toEqual([]);
+  });
+
+  it.each([
+    ["Skills: C++, C#, Rust. Ready to go the extra mile", ["C++", "C#", "Rust"]],
+    ["Languages: C, R, Go", ["Go", "R", "C"]],
+    ["Built services in Go. Led R&D and a C-level review", ["Go"]],
+    ["Known for swift delivery and a rest period", []],
+    ["Golang and JavaScript", ["JavaScript", "Go"]]
+  ])("detects languages in %j", (text, expected) => {
+    expect([...ResumeParser.analyzeResumeText(text).primaryLanguages].sort()).toEqual([...expected].sort());
   });
 
   it("parseFile throws descriptive error when text content is empty", async () => {

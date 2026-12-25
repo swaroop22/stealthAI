@@ -52,13 +52,6 @@ export interface AIResponse {
   tokensGenerated: number;
 }
 
-export interface ConsentAudit {
-  granted: boolean;
-  timestamp: string | null;
-  participantNoticeAcknowledged: boolean;
-  localOnlyMode: boolean;
-}
-
 export interface PresetScenario {
   id: string;
   title: string;

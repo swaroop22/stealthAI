@@ -16,6 +16,7 @@ export class AudioRecordingService {
   private static currentFileName: string = "";
   private static currentFilePath: string = "";
   private static collectedChunks: Blob[] = [];
+  private static pendingWrites: Promise<void> = Promise.resolve();
   private static listeners: Set<RecordingStateListener> = new Set();
 
   public static addListener(listener: RecordingStateListener): () => void {
@@ -54,7 +55,24 @@ export class AudioRecordingService {
     return this.recordingSeconds;
   }
 
-  public static async startRecording(): Promise<boolean> {
+  // Starts and stops run one at a time, so a stop issued during a start still takes effect
+  private static operation: Promise<unknown> = Promise.resolve();
+
+  private static enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.operation.then(fn);
+    this.operation = run.catch(() => {});
+    return run;
+  }
+
+  public static startRecording(): Promise<boolean> {
+    return this.enqueue(() => this.doStartRecording());
+  }
+
+  public static stopRecording(): Promise<string> {
+    return this.enqueue(() => this.doStopRecording());
+  }
+
+  private static async doStartRecording(): Promise<boolean> {
     if (this.isRecording) return true;
 
     try {
@@ -102,24 +120,22 @@ export class AudioRecordingService {
         }
       }
 
-      this.mediaRecorder.ondataavailable = async (event: BlobEvent) => {
+      this.pendingWrites = Promise.resolve();
+      this.mediaRecorder.ondataavailable = (event: BlobEvent) => {
         if (event.data && event.data.size > 0) {
           this.collectedChunks.push(event.data);
 
-          // Flush live directly to computer disk via Electron IPC
+          // Flush live to disk via Electron IPC, in order; stopRecording waits for this chain
           if (electron?.appendRecordingChunk) {
-            try {
-              const arrayBuffer = await event.data.arrayBuffer();
-              electron.appendRecordingChunk(arrayBuffer);
-            } catch (err) {
-              console.warn("Failed to stream chunk to disk:", err);
-            }
+            this.pendingWrites = this.pendingWrites.then(async () => {
+              try {
+                electron.appendRecordingChunk(await event.data.arrayBuffer());
+              } catch (err) {
+                console.warn("Failed to stream chunk to disk:", err);
+              }
+            });
           }
         }
-      };
-
-      this.mediaRecorder.onstop = () => {
-        // Stream stopped
       };
 
       // Flush chunks every 1 second to disk
@@ -137,11 +153,13 @@ export class AudioRecordingService {
       return true;
     } catch (err) {
       console.error("Failed to start session audio recording:", err);
+      this.stream?.getTracks().forEach((track) => track.stop());
+      this.stream = null;
       return false;
     }
   }
 
-  public static async stopRecording(): Promise<string> {
+  private static async doStopRecording(): Promise<string> {
     if (!this.isRecording) return this.currentFilePath;
 
     this.isRecording = false;
@@ -150,12 +168,25 @@ export class AudioRecordingService {
       this.timer = null;
     }
 
-    if (this.mediaRecorder && this.mediaRecorder.state !== "inactive") {
-      try {
-        this.mediaRecorder.stop();
-      } catch (e) {}
+    // The recorder emits its final chunk after stop() and before "stop" fires, so wait for that
+    const recorder = this.mediaRecorder;
+    if (recorder && recorder.state !== "inactive") {
+      await new Promise<void>((resolve) => {
+        const timeout = setTimeout(resolve, 2000);
+        recorder.onstop = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        try {
+          recorder.stop();
+        } catch {
+          clearTimeout(timeout);
+          resolve();
+        }
+      });
     }
     this.mediaRecorder = null;
+    await this.pendingWrites;
 
     if (this.stream) {
       try {

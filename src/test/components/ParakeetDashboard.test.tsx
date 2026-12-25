@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { CallSessionsDashboard } from "../../components/ParakeetDashboard/CallSessionsDashboard";
 import { CreateSessionModal } from "../../components/ParakeetDashboard/CreateSessionModal";
 import { SessionCard } from "../../components/ParakeetDashboard/SessionCard";
-import { SEED_SESSIONS } from "../../services/sessionService";
+import {  } from "../../services/sessionService";
 import type { CallSession } from "../../types";
 
 const TEST_MOCK_SESSION: CallSession = {
@@ -267,8 +267,7 @@ describe("Stealth AI Call Sessions Components", () => {
       expect(screen.queryByText("Lumen")).not.toBeInTheDocument();
     });
 
-    it("triggers onOpenDownloadModal when Download Desktop button is clicked", () => {
-      const onOpenDownloadModal = vi.fn();
+    it("opens the download page from the sidebar, and shows each action once", () => {
       render(
         <CallSessionsDashboard
           sessions={testSessions}
@@ -280,15 +279,14 @@ describe("Stealth AI Call Sessions Components", () => {
           onSwitchToHUD={vi.fn()}
           onOpenSettings={vi.fn()}
           onOpenResumeModal={vi.fn()}
-          onOpenDownloadModal={onOpenDownloadModal}
           showToast={vi.fn()}
         />
       );
 
-      const downloadBtn = screen.getByRole("button", { name: /Download Desktop/i });
-      fireEvent.click(downloadBtn);
-
-      expect(onOpenDownloadModal).toHaveBeenCalledTimes(1);
+      expect(screen.getAllByRole("button", { name: /^Create Session$/ })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /Settings/ })).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: /Desktop App/ }));
+      expect(screen.queryByText("Prepare for calls and review past sessions.")).not.toBeInTheDocument();
     });
   });
 });

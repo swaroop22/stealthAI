@@ -1,11 +1,10 @@
 import React from "react";
-import { ShieldCheck, Settings, Download, Activity, FileText, ArrowLeft, PhoneOff, Briefcase } from "lucide-react";
+import { Settings, Download, Activity, FileText, ArrowLeft, PhoneOff, Briefcase } from "lucide-react";
 import { AudioVisualizer } from "./AudioVisualizer";
-import type { ConsentAudit, CandidateProfile, CallSession } from "../types";
+import type { CandidateProfile, CallSession } from "../types";
 
 interface Props {
   isCapturing: boolean;
-  consent: ConsentAudit;
   profile: CandidateProfile;
   activeSession?: CallSession | null;
   onEndSession?: () => void;
@@ -41,7 +40,7 @@ export const Header: React.FC<Props> = ({
             <span className="version-pill">v5.0.0 Pro Edition</span>
           </div>
           <p className="brand-tagline">
-            Consented Real-Time Meeting, Coding & Resume-Grounded Technical Companion
+            Real-Time Meeting, Coding & Resume-Grounded Technical Companion
           </p>
         </div>
       </div>
@@ -113,11 +112,6 @@ export const Header: React.FC<Props> = ({
               : "📄 Upload Resume & Remember Me"}
           </span>
         </button>
-
-        <div className="compliance-tag" title="Visible session with participant notice">
-          <ShieldCheck size={15} />
-          <span>Consent Verified</span>
-        </div>
 
         {onOpenDownloadModal && (
           <button

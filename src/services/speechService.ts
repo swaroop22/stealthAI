@@ -27,6 +27,11 @@ export class SpeechService {
   private static webSpeechDisabled: boolean = false;
   private static hasNotifiedFallback: boolean = false;
 
+  /** Browser speech recognition uploads audio to the browser vendor, so local-only mode rules it out. */
+  private static get webSpeechOff(): boolean {
+    return this.webSpeechDisabled || AIEngine.isLocalOnly();
+  }
+
   // Stored callbacks
   private static storedOnFinal: SpeechCallback | null = null;
   private static storedOnInterim: InterimCallback | null = null;
@@ -134,21 +139,24 @@ export class SpeechService {
               console.warn("Native speech helper stopped, auto-restarting...");
               setTimeout(() => {
                 if (this.isListening) {
-                  electron.startNativeSpeech();
+                  electron.startNativeSpeech({ localOnly: AIEngine.isLocalOnly() });
                 }
               }, 400);
             }
+          } else if (data.type === "unsupported") {
+            this.stopListening();
+            this.storedOnError?.(data.message);
           } else if (data.type === "error") {
             console.warn("Native speech helper notice:", data.message);
             setTimeout(() => {
               if (this.isListening) {
-                electron.startNativeSpeech();
+                electron.startNativeSpeech({ localOnly: AIEngine.isLocalOnly() });
               }
             }, 800);
           }
         });
 
-        electron.startNativeSpeech();
+        electron.startNativeSpeech({ localOnly: AIEngine.isLocalOnly() });
         this.usingNativeSpeech = true;
         this.startNativeWatchdog();
         return true;
@@ -157,7 +165,9 @@ export class SpeechService {
       }
     }
 
-    return await this.startBrowserFallback(onFinal, onInterim, onError);
+    const started = await this.startBrowserFallback(onFinal, onInterim, onError);
+    if (!started) this.isListening = false;
+    return started;
   }
 
   private static startNativeWatchdog() {
@@ -170,7 +180,7 @@ export class SpeechService {
         const quietMs = Date.now() - this.lastNativeActivityTime;
         if (quietMs > 6000) {
           // If no activity or level observed in 6s, ensure native speech helper process is running
-          electron.startNativeSpeech();
+          electron.startNativeSpeech({ localOnly: AIEngine.isLocalOnly() });
         }
       }
     }, 3000);
@@ -181,6 +191,11 @@ export class SpeechService {
     onInterim: InterimCallback,
     onError: (err: string) => void
   ): Promise<boolean> {
+    if (AIEngine.isLocalOnly() && !AIEngine.isRequestAllowed(AIEngine.normalizeConfig(this.aiConfig || this.apiKey))) {
+      onError("Local-only mode is on, and live captions here need a cloud service. Use the macOS app or a localhost model.");
+      return false;
+    }
+
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         if (!this.mediaStream) {
@@ -191,6 +206,11 @@ export class SpeechService {
               autoGainControl: true,
             },
           });
+          // Stopped while the permission prompt was open: do not leave the mic on
+          if (!this.isListening) {
+            stream.getTracks().forEach((t) => t.stop());
+            return false;
+          }
           this.mediaStream = stream;
 
           try {
@@ -218,7 +238,7 @@ export class SpeechService {
 
     this.startVADRecording();
 
-    if (!this.webSpeechDisabled && ("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
+    if (!this.webSpeechOff && ("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
       this.createAndStartRecognition();
       this.startWatchdog();
     }
@@ -227,7 +247,7 @@ export class SpeechService {
   }
 
   private static createAndStartRecognition() {
-    if (!this.isListening || this.webSpeechDisabled) return;
+    if (!this.isListening || this.webSpeechOff) return;
 
     try {
       if (this.recognition) {
@@ -315,10 +335,10 @@ export class SpeechService {
       };
 
       this.recognition.onend = () => {
-        if (this.isListening && !this.webSpeechDisabled) {
+        if (this.isListening && !this.webSpeechOff) {
           if (this.restartTimer) clearTimeout(this.restartTimer);
           this.restartTimer = setTimeout(() => {
-            if (this.isListening && !this.webSpeechDisabled) {
+            if (this.isListening && !this.webSpeechOff) {
               this.createAndStartRecognition();
             }
           }, 120);
@@ -327,10 +347,10 @@ export class SpeechService {
 
       this.recognition.start();
     } catch (e: any) {
-      if (this.isListening && !this.webSpeechDisabled) {
+      if (this.isListening && !this.webSpeechOff) {
         if (this.restartTimer) clearTimeout(this.restartTimer);
         this.restartTimer = setTimeout(() => {
-          if (this.isListening && !this.webSpeechDisabled) {
+          if (this.isListening && !this.webSpeechOff) {
             this.createAndStartRecognition();
           }
         }, 300);
@@ -358,7 +378,7 @@ export class SpeechService {
           this.startAudioChunk();
         }
 
-        if (this.storedOnInterim && this.webSpeechDisabled) {
+        if (this.storedOnInterim && this.webSpeechOff) {
           this.storedOnInterim("🎤 Listening... (speech detected)");
         }
       } else if (this.isRecordingAudio) {
@@ -417,7 +437,7 @@ export class SpeechService {
 
       // Process if speech was sustained (> 0.3 seconds)
       if (durationTicks >= 3 && audioBlob.size > 1024) {
-        if (this.webSpeechDisabled) {
+        if (this.webSpeechOff) {
           const cfg = AIEngine.normalizeConfig(this.aiConfig || this.apiKey);
           const hasApiKey = Boolean(cfg.apiKey && cfg.apiKey.trim().length > 5);
           if (hasApiKey) {
@@ -453,7 +473,7 @@ export class SpeechService {
           }
         }
       } else {
-        if (this.storedOnInterim && this.webSpeechDisabled) {
+        if (this.storedOnInterim && this.webSpeechOff) {
           this.storedOnInterim("");
         }
       }
@@ -467,7 +487,7 @@ export class SpeechService {
   private static startWatchdog() {
     if (this.watchdogTimer) clearInterval(this.watchdogTimer);
     this.watchdogTimer = setInterval(() => {
-      if (this.isListening && !this.webSpeechDisabled && !this.recognition) {
+      if (this.isListening && !this.webSpeechOff && !this.recognition) {
         this.createAndStartRecognition();
       }
     }, 2500);

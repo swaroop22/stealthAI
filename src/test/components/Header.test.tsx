@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { Header } from "../../components/Header";
-import type { CandidateProfile, ConsentAudit } from "../../types";
+import type { CandidateProfile } from "../../types";
 
 describe("<Header />", () => {
   const mockProfile: CandidateProfile = {
@@ -16,16 +16,8 @@ describe("<Header />", () => {
     resumeText: "Experienced Senior Engineer with 8+ years experience"
   };
 
-  const mockConsent: ConsentAudit = {
-    granted: true,
-    timestamp: new Date().toISOString(),
-    participantNoticeAcknowledged: true,
-    localOnlyMode: false
-  };
-
   const defaultProps = {
     isCapturing: true,
-    consent: mockConsent,
     profile: mockProfile,
     onOpenResumeModal: vi.fn(),
     onOpenSettings: vi.fn(),
