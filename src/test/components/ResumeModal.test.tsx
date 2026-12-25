@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { ResumeModal } from "../../components/ResumeModal";
+import { ResumeModal, ResumesPage } from "../../components/ResumeModal";
 import { SessionService } from "../../services/sessionService";
 import { useProfile } from "../../hooks/useProfile";
 import type { CandidateProfile } from "../../types";
@@ -97,13 +97,17 @@ Frameworks: Kubernetes, Kafka
     );
   });
 
-  describe("saved resumes", () => {
+  describe.each(["modal", "page"])("saved resumes in the %s", (layout) => {
     const Wrapper = () => {
       const [profile, setProfile] = useProfile();
       return (
         <>
           <output data-testid="active">{profile.resumeFileName ?? "none"}</output>
-          <ResumeModal {...defaultProps} profile={profile} onSaveProfile={setProfile} />
+          {layout === "modal" ? (
+            <ResumeModal {...defaultProps} profile={profile} onSaveProfile={setProfile} />
+          ) : (
+            <ResumesPage showToast={vi.fn()} profile={profile} onSaveProfile={setProfile} />
+          )}
         </>
       );
     };

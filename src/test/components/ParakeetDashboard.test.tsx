@@ -191,6 +191,30 @@ describe("Stealth AI Call Sessions Components", () => {
   describe("<CallSessionsDashboard />", () => {
     const testSessions = [TEST_MOCK_SESSION, TEST_BEACON_SESSION];
 
+    it.each(["Resumes", "Resume Maker"])("shows %s as a page without opening a modal", (label) => {
+      const onOpenResumeModal = vi.fn();
+      render(
+        <CallSessionsDashboard
+          sessions={testSessions}
+          activeSession={null}
+          onCreateSession={vi.fn()}
+          onStartSession={vi.fn()}
+          onDeleteSession={vi.fn()}
+          onExportSession={vi.fn()}
+          onSwitchToHUD={vi.fn()}
+          onOpenSettings={vi.fn()}
+          onOpenResumeModal={onOpenResumeModal}
+          resumesPage={<p>Resumes page</p>}
+          showToast={vi.fn()}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: label }));
+
+      expect(screen.getByText("Resumes page")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Call Sessions" })).not.toBeInTheDocument();
+      expect(onOpenResumeModal).not.toHaveBeenCalled();
+    });
+
     it("renders top bar with Stealth AI brand and Call Sessions header", () => {
       const onCreate = vi.fn();
       const onStart = vi.fn();
@@ -211,6 +235,7 @@ describe("Stealth AI Call Sessions Components", () => {
           onExportSession={onExport}
           onSwitchToHUD={onSwitchToHUD}
           onOpenSettings={onOpenSettings}
+          resumesPage={<p>Resumes page</p>}
           onOpenResumeModal={onOpenResume}
           showToast={showToast}
         />
@@ -234,6 +259,7 @@ describe("Stealth AI Call Sessions Components", () => {
           onExportSession={vi.fn()}
           onSwitchToHUD={vi.fn()}
           onOpenSettings={vi.fn()}
+          resumesPage={<p>Resumes page</p>}
           onOpenResumeModal={vi.fn()}
           showToast={vi.fn()}
         />
@@ -255,6 +281,7 @@ describe("Stealth AI Call Sessions Components", () => {
           onExportSession={vi.fn()}
           onSwitchToHUD={vi.fn()}
           onOpenSettings={vi.fn()}
+          resumesPage={<p>Resumes page</p>}
           onOpenResumeModal={vi.fn()}
           showToast={vi.fn()}
         />
@@ -278,6 +305,7 @@ describe("Stealth AI Call Sessions Components", () => {
           onExportSession={vi.fn()}
           onSwitchToHUD={vi.fn()}
           onOpenSettings={vi.fn()}
+          resumesPage={<p>Resumes page</p>}
           onOpenResumeModal={vi.fn()}
           showToast={vi.fn()}
         />

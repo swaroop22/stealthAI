@@ -4,7 +4,7 @@ import { CodingAssistant } from "./components/CodingAssistant";
 import { DownloadModal } from "./components/DownloadModal";
 import { CallSessionsDashboard } from "./components/ParakeetDashboard/CallSessionsDashboard";
 import { LaunchPlatformModal } from "./components/ParakeetDashboard/LaunchPlatformModal";
-import { ResumeModal } from "./components/ResumeModal";
+import { ResumeModal, ResumesPage } from "./components/ResumeModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { StudioView } from "./components/StudioView";
 import { useAIConfig } from "./hooks/useAIConfig";
@@ -337,6 +337,12 @@ export default function App() {
     showToast("Session report exported as JSON", "success");
   };
 
+  const handleTestQuestion = (question: string) => {
+    auto.markAnswered(question);
+    addTranscriptItem(question, "Interviewer");
+    triggerGeneration(question);
+  };
+
   return (
     <>
       {viewMode === "sessions" && (
@@ -350,6 +356,18 @@ export default function App() {
           onSwitchToHUD={() => setViewMode("overlay")}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenResumeModal={() => setIsResumeModalOpen(true)}
+          resumesPage={
+            <ResumesPage
+              profile={profile}
+              onSaveProfile={setProfile}
+              showToast={showToast}
+              onTriggerTestQuestion={(question) => {
+                handleTestQuestion(question);
+                // The dashboard doesn't show answers
+                setViewMode("overlay");
+              }}
+            />
+          }
           showToast={showToast}
         />
       )}
@@ -460,11 +478,7 @@ export default function App() {
         onSaveProfile={setProfile}
         onClose={() => setIsResumeModalOpen(false)}
         showToast={showToast}
-        onTriggerTestQuestion={(question) => {
-          auto.markAnswered(question);
-          addTranscriptItem(question, "Interviewer");
-          triggerGeneration(question);
-        }}
+        onTriggerTestQuestion={handleTestQuestion}
       />
 
       <SettingsModal

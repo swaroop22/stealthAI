@@ -18,6 +18,7 @@ interface CallSessionsDashboardProps {
   onSwitchToHUD: () => void;
   onOpenSettings: () => void;
   onOpenResumeModal: () => void;
+  resumesPage: React.ReactNode;
   showToast: (text: string, type: "info" | "success" | "error") => void;
 }
 
@@ -31,6 +32,7 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
   onSwitchToHUD,
   onOpenSettings,
   onOpenResumeModal,
+  resumesPage,
   showToast
 }) => {
   const [activeNav, setActiveNav] = useState(() =>
@@ -127,7 +129,6 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
           activeNav={activeNav}
           onSelectNav={setActiveNav}
           onCreateSessionClick={() => setIsCreateModalOpen(true)}
-          onOpenResumeModal={onOpenResumeModal}
           onOpenSettings={onOpenSettings}
           sessionsCount={sessions.length}
         />
@@ -137,6 +138,8 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
             <DownloadView showToast={showToast} onSwitchToHUD={onSwitchToHUD} />
           ) : activeNav === "recordings" ? (
             <RecordingsView sessions={sessions} onOpenSession={setSelectedDetailSession} />
+          ) : activeNav === "resumes" || activeNav === "resumeMaker" ? (
+            resumesPage
           ) : (
             <>
               {/* Dashboard Header */}

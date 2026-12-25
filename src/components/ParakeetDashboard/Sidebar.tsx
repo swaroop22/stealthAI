@@ -5,7 +5,6 @@ interface SidebarProps {
   activeNav: string;
   onSelectNav: (nav: string) => void;
   onCreateSessionClick: () => void;
-  onOpenResumeModal: () => void;
   onOpenSettings: () => void;
   sessionsCount: number;
 }
@@ -14,7 +13,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeNav,
   onSelectNav,
   onCreateSessionClick,
-  onOpenResumeModal,
   onOpenSettings,
   sessionsCount
 }) => {
@@ -59,10 +57,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <li>
               <button
                 className={`nav-item-btn ${activeNav === "resumes" ? "active" : ""}`}
-                onClick={() => {
-                  onSelectNav("resumes");
-                  onOpenResumeModal();
-                }}
+                onClick={() => onSelectNav("resumes")}
               >
                 <FileText size={18} />
                 <span className="nav-label">Resumes</span>
@@ -119,10 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <li>
               <button
                 className={`nav-item-btn ${activeNav === "resumeMaker" ? "active" : ""}`}
-                onClick={() => {
-                  onSelectNav("resumeMaker");
-                  onOpenResumeModal();
-                }}
+                onClick={() => onSelectNav("resumeMaker")}
               >
                 <FileEdit size={18} />
                 <span className="nav-label">Resume Maker</span>
