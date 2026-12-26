@@ -88,22 +88,6 @@ html, body {
   gap: 0.85rem;
 }
 
-.logo-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(129, 140, 248, 0.3));
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
-}
-
-.logo-icon {
-  color: var(--accent-cyan);
-}
-
 .brand-title-row {
   display: flex;
   align-items: center;

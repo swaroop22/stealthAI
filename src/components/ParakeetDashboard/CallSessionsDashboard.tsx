@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Plus, Search, Layers, FileText } from "lucide-react";
 import type { CallSession, SessionType, CreateSessionInput } from "../../types";
+import { Logo } from "../Logo";
 import { Sidebar } from "./Sidebar";
 import { SessionCard } from "./SessionCard";
 import { CreateSessionModal } from "./CreateSessionModal";
@@ -74,30 +75,10 @@ export const CallSessionsDashboard: React.FC<CallSessionsDashboardProps> = ({
       <header className="parakeet-top-header">
         <div className="top-header-left">
           <div className="parakeet-logo-group">
-            <div className="parakeet-logo-icon">
-              {/* Stealth AI Shield Logo Icon */}
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M12 2L3 6V12C3 17.52 6.84 22.74 12 24C17.16 22.74 21 17.52 21 12V6L12 2Z"
-                  fill="#16a34a"
-                />
-                <path
-                  d="M12 6L6 9V13.5C6 17.2 8.56 20.68 12 21.6C15.44 20.68 18 17.2 18 13.5V9L12 6Z"
-                  fill="#22c55e"
-                  opacity="0.35"
-                />
-                <path
-                  d="M9.5 12.5L11.2 14.2L15 10.5"
-                  stroke="#ffffff"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
+            <Logo size={32} />
             <div className="parakeet-brand-text">
               <span className="brand-name">Stealth</span>
-              <span className="brand-badge">AI</span>
+              <span className="brand-ai">AI</span>
             </div>
           </div>
         </div>

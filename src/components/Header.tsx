@@ -1,6 +1,7 @@
 import React from "react";
-import { Settings, Download, Activity, FileText, ArrowLeft, PhoneOff, Briefcase } from "lucide-react";
+import { Settings, Download, FileText, ArrowLeft, PhoneOff, Briefcase } from "lucide-react";
 import { AudioVisualizer } from "./AudioVisualizer";
+import { Logo } from "./Logo";
 import type { CandidateProfile, CallSession } from "../types";
 
 interface Props {
@@ -31,9 +32,7 @@ export const Header: React.FC<Props> = ({
   return (
     <header className="app-header">
       <div className="header-brand">
-        <div className="logo-badge">
-          <Activity size={22} className="logo-icon" />
-        </div>
+        <Logo size={38} />
         <div>
           <div className="brand-title-row">
             <h1>StealthAI</h1>

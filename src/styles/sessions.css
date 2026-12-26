@@ -40,18 +40,9 @@
   gap: 0.65rem;
 }
 
-.parakeet-logo-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .parakeet-brand-text {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
 }
 
 .brand-name {
@@ -61,13 +52,11 @@
   color: #0f172a;
 }
 
-.brand-badge {
-  background: #16a34a;
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 4px;
+.brand-ai {
+  font-weight: 800;
+  font-size: 1.18rem;
+  letter-spacing: -0.02em;
+  color: #15803d;
 }
 
 .top-header-right {
