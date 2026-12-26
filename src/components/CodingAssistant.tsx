@@ -353,7 +353,7 @@ export const CodingAssistant: React.FC<Props> = ({
                 onClick={onEndSession}
                 title="End current call session and save transcript"
               >
-                <span className="pill-text text-red-400">End Call</span>
+                <span className="pill-text">End Call</span>
               </button>
             )}
 

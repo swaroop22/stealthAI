@@ -1418,3 +1418,30 @@
 .in-session .codingassist-controls-group {
   flex-shrink: 0;
 }
+
+/* Ending the call is always possible, so its button stands out and never shrinks or gets covered */
+.codingassist-pill-btn.codingassist-pill-endcall {
+  flex-shrink: 0;
+  background: #dc2626;
+  border-color: #f87171;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.codingassist-pill-btn.codingassist-pill-endcall:hover {
+  background: #b91c1c;
+}
+
+@media (max-width: 720px) {
+  .in-session .codingassist-pill-active-session,
+  .in-session .codingassist-pill-model {
+    display: none;
+  }
+}
+
+/* Screenshot, chat and hide also have shortcuts */
+@media (max-width: 600px) {
+  .in-session .codingassist-actions-group .codingassist-pill-btn:not(.codingassist-pill-answer, .codingassist-pill-endcall) {
+    display: none;
+  }
+}

@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onDeepLink: (callback) => {
     const handler = (_event, url) => callback(url);
     ipcRenderer.on('deep-link-url', handler);
+    ipcRenderer.send('deep-link-ready');
     return () => ipcRenderer.removeListener('deep-link-url', handler);
   }
 });

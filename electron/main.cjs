@@ -30,6 +30,7 @@ if (!gotTheLock) {
 
 let mainWindow = null;
 let pendingDeepLinkUrl = null;
+let pageReadyForLinks = false;
 
 function handleDeepLink(url) {
   if (!url) return;
@@ -38,11 +39,22 @@ function handleDeepLink(url) {
     if (!mainWindow.isVisible()) mainWindow.show();
     mainWindow.focus();
     if (process.platform === 'darwin') app.focus({ steal: true });
-    mainWindow.webContents.send('deep-link-url', url);
-  } else {
-    pendingDeepLinkUrl = url;
   }
+  pendingDeepLinkUrl = url;
+  sendPendingDeepLink();
 }
+
+// A link that starts the app arrives before the page can receive it, so it waits here
+function sendPendingDeepLink() {
+  if (!pendingDeepLinkUrl || !pageReadyForLinks || !mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('deep-link-url', pendingDeepLinkUrl);
+  pendingDeepLinkUrl = null;
+}
+
+ipcMain.on('deep-link-ready', () => {
+  pageReadyForLinks = true;
+  sendPendingDeepLink();
+});
 
 app.on('open-url', (event, url) => {
   event.preventDefault();
@@ -50,6 +62,7 @@ app.on('open-url', (event, url) => {
 });
 
 function createWindow() {
+  pageReadyForLinks = false;
   mainWindow = new BrowserWindow({
     width: 920,
     height: 520,
@@ -118,6 +131,10 @@ function createWindow() {
     });
   }
 
+  mainWindow.webContents.on('did-start-loading', () => {
+    pageReadyForLinks = false;
+  });
+
   // Open external links in default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
@@ -132,10 +149,6 @@ function createWindow() {
     mainWindow.focus();
     if (process.platform === 'darwin') {
       app.focus({ steal: true });
-    }
-    if (pendingDeepLinkUrl) {
-      mainWindow.webContents.send('deep-link-url', pendingDeepLinkUrl);
-      pendingDeepLinkUrl = null;
     }
   });
 
@@ -555,7 +568,7 @@ app.whenReady().then(() => {
           (arg) => typeof arg === 'string' && (arg.startsWith('stealthai://') || arg.startsWith('parakeetai://'))
         );
         if (urlArg) {
-          mainWindow.webContents.send('deep-link-url', urlArg);
+          handleDeepLink(urlArg);
         }
       }
     } else {
